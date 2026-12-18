@@ -1,6 +1,6 @@
 import { GLYPHS, layout, sample, tex, num, shift } from './glyphs.js';
 import { ART, outline } from './art.js';
-import { initCalc, updateCalc } from './calc.js';
+import { buildCalc, revealCalc } from './calc.js';
 import { integralPath, integralPieces, GLYPH, STEM_X } from './integral.js';
 
 const $ = (s) => document.querySelector(s);
@@ -70,7 +70,6 @@ function pill(w) {
 const born = new Date(2008, 3, 9), today = new Date();
 const age = today.getFullYear() - born.getFullYear() - (today < new Date(today.getFullYear(), 3, 9));
 document.querySelectorAll('[data-age]').forEach((el) => (el.textContent = age));
-initCalc($('#calc'));
 const blocks = [...document.querySelectorAll('.tb')].map((el, i) => ({
   el, i, text: el.textContent.replace(/\s+/g, ' ').trim(), size: el.dataset.size || 'body', state: 'idle',
 }));
@@ -191,10 +190,12 @@ function buildIntegral() {
   // section ticks
   const mainTop = $('.col').getBoundingClientRect().top;
   let ticks = '';
+  const tickYs = [];
   sections.forEach((sec, i) => {
     const h = sec.querySelector('h2');
     const r = h.getBoundingClientRect();
     const y = r.top - mainTop + r.height * 0.55;
+    tickYs.push(y);
     const x = stemX(y) + P.wm / 2 + (m ? 5 : 9);
     const len = m ? 9 : 16;
     ticks += `<a href="#${sec.id}" aria-label="${sec.id}"><rect x="${x - 4}" y="${y - 14}" width="${len + 40}" height="28" fill="transparent" stroke="none"/>` +
@@ -215,7 +216,7 @@ function buildIntegral() {
     </g>
   </svg>`;
   ig = { rect: host.querySelector('#rvr'), y0, y1, H, P };
-  $('#calc').style.left = (P.xc + P.wm / 2 + (m ? 15 : 38)).toFixed(1) + 'px';
+  buildCalc(host, { x: P.xc + P.wm / 2 + (m ? 3 : 5), y0: y0 + (m ? 10 : 30), y1: y1 - (m ? 10 : 30), avoid: tickYs });
 }
 
 let reveal = 0;
@@ -226,7 +227,7 @@ function updateIntegral(dt) {
   const target = Math.min(ig.H + 80, scrollY + vh * (0.72 + 0.28 * prog ** 3) + prog ** 6 * 80);
   reveal = REDUCE ? target : reveal + (target - reveal) * (1 - Math.exp(-dt / 1000 * 3.2));
   ig.rect.setAttribute('height', (reveal + 40).toFixed(1));
-  updateCalc(prog);
+  revealCalc(reveal);
 }
 
 // formulas of the integral itself, shown first in the panel: the cmex10 glyph's quadratic Béziers

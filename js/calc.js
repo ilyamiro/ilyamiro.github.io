@@ -39,6 +39,26 @@ const DERIVATIONS = [
     '∫ 1/2 dx − ∫ cos 2x / 2 dx',
     '∫ sin²x dx = x/2 − sin 2x / 4 + C',
   ],
+  [
+    '∫ ln x dx = x ln x − ∫ x · 1/x dx',
+    '∫ ln x dx = x ln x − x + C',
+  ],
+  [
+    '∫ e^x sin x dx = e^x sin x − ∫ e^x cos x dx',
+    '= e^x sin x − e^x cos x − ∫ e^x sin x dx',
+    '∫ e^x sin x dx = e^x ( sin x − cos x ) / 2 + C',
+  ],
+  [
+    'Γ(n+1) = ∫_0^∞ x^n e^{−x} dx',
+    '= [ −x^n e^{−x} ]_0^∞ + n ∫_0^∞ x^{n−1} e^{−x} dx',
+    'Γ(n+1) = n Γ(n) = n!',
+  ],
+  [
+    '∫_{−∞}^∞ dx / (1+x²) = [ arctan x ]_{−∞}^∞ = π',
+  ],
+  [
+    '∫_0^1 x^n dx = [ x^{n+1} / (n+1) ]_0^1 = 1 / (n+1)',
+  ],
 ];
 const STEPS = DERIVATIONS.flat();
 
@@ -66,45 +86,42 @@ function tokenHTML(tok) {
   return out + (sup ? `<sup>${ital(sup)}</sup>` : `<sub>${ital(sub)}</sub>`) + rest;
 }
 
-let line, cur = -1;
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let placed = [];
 
-export function initCalc(el) {
-  line = document.createElement('div');
-  line.className = 'calc-line';
-  el.appendChild(line);
+// Lay the steps one after another down the stem, from y0 to y1 (page px), just right of x.
+// Each step is turned 90° so the tops of its letters face the integral; steps skip the
+// section ticks (avoid: their y positions).
+export function buildCalc(host, { x, y0, y1, avoid }) {
+  host.querySelectorAll('.calc-step').forEach((e) => e.remove());
+  const els = STEPS.map((st) => {
+    const el = document.createElement('div');
+    el.className = 'calc-step';
+    el.innerHTML = st.split(' ').map((t, i) => `<span style="--i:${i}">${tokenHTML(t)}</span>`).join('');
+    host.appendChild(el);
+    return el;
+  });
+  const lens = els.map((e) => e.offsetWidth);
+  const gap = parseFloat(getComputedStyle(els[0]).fontSize) * 3.2;
+  let y = y0, k = 0;
+  placed = [];
+  // go round the derivations until the stem is full
+  for (let tries = 0; tries < 200; tries++, k = (k + 1) % els.length) {
+    let a = y, b = y + lens[k];
+    for (const t of avoid) if (b > t - 16 && a < t + 16) { a = t + 18; b = a + lens[k]; }
+    if (b > y1) break;
+    const el = placed.some((p) => p.k === k) ? els[k].cloneNode(true) : els[k];
+    if (el !== els[k]) host.appendChild(el);
+    el.style.left = x + 'px';
+    el.style.top = b + 'px';
+    if (REDUCE) el.classList.add('on');
+    placed.push({ el, k, y: (a + b) / 2 });
+    y = b + gap;
+  }
+  els.forEach((e, i) => { if (!placed.some((p) => p.k === i)) e.remove(); });
 }
 
-function show(k) {
-  const old = new Map();
-  for (const sp of line.children) if (sp.dataset.k) old.set(sp.dataset.k, { x: sp.offsetLeft, y: sp.offsetTop, h: sp.innerHTML });
-  const seen = {};
-  line.innerHTML = STEPS[k].split(' ').map((t) => {
-    const h = tokenHTML(t), n = (seen[h] = (seen[h] || 0) + 1);
-    return `<span data-k="${encodeURIComponent(h)}#${n}">${h}</span>`;
-  }).join('');
-  if (REDUCE) return;
-  const now = new Set([...line.children].map((sp) => sp.dataset.k));
-  for (const [k, o] of old) {
-    if (now.has(k)) continue;
-    const g = document.createElement('span');
-    g.className = 'ghost';
-    g.innerHTML = o.h;
-    g.style.left = o.x + 'px'; g.style.top = o.y + 'px';
-    line.appendChild(g);
-    g.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(.6em)' }], { duration: 360, easing: 'ease-in', fill: 'forwards' }).onfinish = () => g.remove();
-  }
-  for (const sp of line.children) {
-    if (!sp.dataset.k) continue;
-    const was = old.get(sp.dataset.k)?.x;
-    if (was === undefined) sp.animate([{ opacity: 0, transform: 'translateY(-.6em)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 160, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
-    else if (was !== sp.offsetLeft) sp.animate([{ transform: `translateX(${was - sp.offsetLeft}px)` }, { transform: 'none' }], { duration: 640, easing: 'cubic-bezier(.5,0,.2,1)' });
-  }
-}
-
-// p: scroll progress through the page, 0..1
-export function updateCalc(p) {
-  if (!line) return;
-  const k = Math.min(STEPS.length - 1, Math.floor(p * STEPS.length));
-  if (k !== cur) { cur = k; show(k); }
+// show every step the integral's reveal (page px) has passed
+export function revealCalc(r) {
+  for (const p of placed) if (!p.on && r > p.y) { p.on = true; p.el.classList.add('on'); }
 }
