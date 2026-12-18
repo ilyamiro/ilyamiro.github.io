@@ -3,34 +3,75 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ilya Miro</title>
-  <meta name="description" content="Personal portfolio of ilyamiro — coming soon.">
-  <style>
-    :root { color-scheme: light dark; }
-    * { box-sizing: border-box; margin: 0; }
-    body {
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: Canvas;
-      color: CanvasText;
-      padding: 2rem;
-    }
-    main { max-width: 32rem; }
-    h1 { font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -0.02em; }
-    p { margin-top: 1rem; opacity: 0.7; line-height: 1.6; }
-    a { color: inherit; }
-    nav { margin-top: 2rem; display: flex; gap: 1.25rem; }
-  </style>
+  <title>ilyamiro</title>
+  <meta name="description" content="Portfolio of ilyamiro — every letter on this page is drawn from mathematical functions.">
+  <meta name="theme-color" content="#0b0c10">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400&family=STIX+Two+Text:ital@0;1&display=swap">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <main>
-    <h1>ilyamiro</h1>
-    <p>Portfolio coming soon.</p>
-    <nav>
-      <a href="https://github.com/ilyamiro">GitHub</a>
-    </nav>
+  <canvas id="grid" aria-hidden="true"></canvas>
+
+  <main id="main">
+    <div id="integral" aria-hidden="true"></div>
+
+    <div class="col">
+      <header class="hero" id="top">
+        <h1 class="tb" data-size="hero">ilyamiro</h1>
+        <p class="tb dim" data-size="small">a portfolio written in equations — scroll to integrate.</p>
+        <figure class="wave" aria-hidden="true">
+          <canvas id="wave"></canvas>
+          <figcaption><i>y</i> = sin(<i>x</i> − <i>t</i>) · <i>e</i><sup>−<i>x</i>²/16</sup></figcaption>
+        </figure>
+      </header>
+
+      <section id="about">
+        <h2 class="tb" data-size="h">about</h2>
+        <p class="tb">hi. this is a placeholder for a few lines about me — what i build, what i enjoy and what i am learning right now.</p>
+        <p class="tb">every letter on this page is drawn from lines, circles and curves. each one is a formula, and you can watch them being plotted on the right.</p>
+      </section>
+
+      <section id="projects">
+        <h2 class="tb" data-size="h">projects</h2>
+        <article class="proj">
+          <h3 class="tb" data-size="h3">project one</h3>
+          <p class="tb">a short description goes here: what it does, what it is made with and why it exists.</p>
+          <a class="tb link" data-size="small" href="https://github.com/ilyamiro">source →</a>
+        </article>
+        <article class="proj">
+          <h3 class="tb" data-size="h3">project two</h3>
+          <p class="tb">another project. a sentence or two about the problem and how it was solved.</p>
+          <a class="tb link" data-size="small" href="https://github.com/ilyamiro">source →</a>
+        </article>
+        <article class="proj">
+          <h3 class="tb" data-size="h3">project three</h3>
+          <p class="tb">room for one more. screenshots, links and details can come later.</p>
+          <a class="tb link" data-size="small" href="https://github.com/ilyamiro">source →</a>
+        </article>
+      </section>
+
+      <section id="contact">
+        <h2 class="tb" data-size="h">contact</h2>
+        <p class="tb">the easiest way to reach me is through github.</p>
+        <a class="tb link" data-size="small" href="https://github.com/ilyamiro">github.com/ilyamiro →</a>
+      </section>
+
+      <footer>
+        <div class="tb right" data-size="h">dx</div>
+        <p class="tb dim" data-size="small" data-count>this page is drawn with {n} equations · 2026</p>
+      </footer>
+    </div>
   </main>
+
+  <aside class="panel" aria-hidden="true">
+    <div class="ph"><span class="live"></span>plotting<span class="cnt"><b id="fx-count">0</b> expressions</span></div>
+    <canvas id="graph"></canvas>
+    <div id="fx-list"></div>
+  </aside>
+
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
