@@ -206,12 +206,67 @@ export function tex(p) {
 }
 
 // ---------- text layout ----------
-export const SPACE = 4.4;
+export const SPACE = 3.8;
 const gw = (ch) => (GLYPHS[ch] ? GLYPHS[ch][0] : 2);
+
+// ---- optical spacing ----
+// Each glyph's ink is scanned in thin horizontal bands for its leftmost and rightmost point.
+// A pair is set so that the average gap over the heights both glyphs share equals the gap
+// between two straight stems (ls), with very open bands capped so a void under an arm does not
+// pull letters into each other, and never closer than a minimum gap.
+const BAND = 0.25, YMIN = -4, NB = 52;
+const profiles = {};
+function profile(ch) {
+  if (ch in profiles) return profiles[ch];
+  const g = GLYPHS[ch];
+  if (!g) return (profiles[ch] = null);
+  const lo = new Float64Array(NB).fill(Infinity), hi = new Float64Array(NB).fill(-Infinity);
+  const put = (x, y) => {
+    const k = Math.round((y - YMIN) / BAND);
+    if (k < 0 || k >= NB) return;
+    if (x < lo[k]) lo[k] = x;
+    if (x > hi[k]) hi[k] = x;
+  };
+  for (const p of g[1]) {
+    const pts = sample(p);
+    pts.forEach(([x, y], i) => {
+      put(x, y);
+      if (!i) return;
+      const [x0, y0] = pts[i - 1];
+      const ka = Math.ceil((Math.min(y0, y) - YMIN) / BAND), kb = Math.floor((Math.max(y0, y) - YMIN) / BAND);
+      for (let k = ka; k <= kb; k++) { const yy = YMIN + k * BAND; put(x0 + ((x - x0) * (yy - y0)) / (y - y0 || 1), yy); }
+    });
+  }
+  return (profiles[ch] = { lo, hi });
+}
+const pairs = new Map();
+// distance from the origin of glyph a to the origin of glyph b
+export function advance(a, b, ls) {
+  const key = a + b + ls;
+  let d = pairs.get(key);
+  if (d !== undefined) return d;
+  const d0 = gw(a) + ls, pa = profile(a), pb = profile(b);
+  d = d0;
+  if (pa && pb) {
+    const ks = [];
+    for (let k = 0; k < NB; k++) if (pa.hi[k] > -Infinity && pb.lo[k] < Infinity) ks.push(k);
+    if (ks.length >= 4) {
+      const cap = ls + 2.5, tmin = 0.85 * ls + 0.25;
+      const avg = (dx) => ks.reduce((s, k) => s + Math.min(cap, dx + pb.lo[k] - pa.hi[k]), 0) / ks.length;
+      let lo = d0 - 3, hi = d0 + 0.6;
+      for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (avg(m) < ls) lo = m; else hi = m; }
+      const minGap = Math.min(...ks.map((k) => d0 + pb.lo[k] - pa.hi[k]));
+      d = Math.max(hi, d0 + tmin - minGap);
+      d = Math.min(d, d0 + 0.6);
+    }
+  }
+  pairs.set(key, d);
+  return d;
+}
 
 export function layout(text, maxW, ls, lh) {
   const words = text.split(/\s+/).filter(Boolean);
-  const wordW = (w) => [...w].reduce((s, ch, i) => s + gw(ch) + (i ? ls : 0), 0);
+  const wordW = (w) => { const c = [...w]; let x = 0; for (let i = 1; i < c.length; i++) x += advance(c[i - 1], c[i], ls); return x + gw(c[c.length - 1]); };
   const lines = [];
   let cur = [], curW = 0;
   for (const w of words) {
@@ -229,13 +284,11 @@ export function layout(text, maxW, ls, lh) {
     const by = -k * lh;
     ln.forEach((word, wi) => {
       if (wi) x += SPACE;
-      [...word].forEach((ch, ci) => {
-        if (ci) x += ls;
+      const cs = [...word];
+      cs.forEach((ch, ci) => {
         const g = GLYPHS[ch];
-        if (!g) { x += 2; return; }
-        for (const p of g[1]) strokes.push({ prim: shift(p, x, by), gi, ch });
-        gi++;
-        x += g[0];
+        if (g) { for (const p of g[1]) strokes.push({ prim: shift(p, x, by), gi, ch }); gi++; }
+        x += ci < cs.length - 1 ? advance(ch, cs[ci + 1], ls) : gw(ch);
       });
     });
     widths.push(x);

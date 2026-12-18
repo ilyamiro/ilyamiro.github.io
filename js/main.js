@@ -1,4 +1,4 @@
-import { GLYPHS, layout, sample, tex, num, shift } from './glyphs.js';
+import { GLYPHS, layout, sample, tex, num, shift, advance } from './glyphs.js';
 import { ART, outline } from './art.js';
 import { buildCalc, revealCalc } from './calc.js';
 import { integralPath, integralPieces, GLYPH, STEM_X } from './integral.js';
@@ -13,14 +13,14 @@ const mobile = () => innerWidth < 900;
 // unit = px per font unit, sw = stroke px, ls = letter spacing, lh = line height (units)
 // total/s0/s1 = glyph stagger budget, base/per = stroke duration (ms, ms per unit), camW = graph zoom
 const SIZES = {
-  hero:  { unit: 13,   mob: 1,   sw: 3,  ls: 2,   lh: 15, fit: true, total: 1500, s0: 90, s1: 200, base: 140, per: 30, camW: 64 },
-  h:     { unit: 5,    mob: .8,  sw: 1.9,  ls: 1.9, lh: 15, total: 800,  s0: 60, s1: 140, base: 90, per: 16, camW: 44 },
-  h3:    { unit: 3.1,  mob: .9,  sw: 2.3,  ls: 1.8, lh: 15, total: 800,  s0: 40, s1: 110, base: 70, per: 12, camW: 38 },
-  body:  { unit: 2.2,  mob: .95, sw: 1.35, ls: 1.7, lh: 16, total: 3400, s0: 9,  s1: 60,  base: 60, per: 8,  camW: 34 },
-  btn:   { unit: 2.1,  mob: 1,   sw: 1.25, ls: 1.7, lh: 16, total: 900,  s0: 30, s1: 80,  base: 60, per: 7,  camW: 44 },
+  hero:  { unit: 13,   mob: 1,   sw: 3,  ls: 1.6, lh: 15, fit: true, total: 1500, s0: 90, s1: 200, base: 140, per: 30, camW: 64 },
+  h:     { unit: 5,    mob: .8,  sw: 1.9,  ls: 1.35, lh: 15, total: 800,  s0: 60, s1: 140, base: 90, per: 16, camW: 44 },
+  h3:    { unit: 3.1,  mob: .9,  sw: 2.3,  ls: 1.25, lh: 15, total: 800,  s0: 40, s1: 110, base: 70, per: 12, camW: 38 },
+  body:  { unit: 2.2,  mob: .95, sw: 1.35, ls: 1.15, lh: 15, total: 3400, s0: 9,  s1: 60,  base: 60, per: 8,  camW: 34 },
+  btn:   { unit: 2.1,  mob: 1,   sw: 1.25, ls: 1.15, lh: 16, total: 900,  s0: 30, s1: 80,  base: 60, per: 7,  camW: 44 },
   logo:  { unit: 3.4,  mob: 1,   sw: 1.2,  ls: 0,   lh: 15, total: 2400, s0: 60, s1: 260, base: 20, per: 25, camW: 26 },
   fig:   { unit: 19,   mob: .8,  sw: 1.3,  ls: 0,   lh: 15, total: 2600, s0: 500, s1: 900, base: 90, per: 55, camW: 20 },
-  small: { unit: 1.75, mob: 1,   sw: 1.15, ls: 1.7, lh: 16, total: 1700, s0: 12, s1: 60,  base: 50, per: 7,  camW: 34 },
+  small: { unit: 1.75, mob: 1,   sw: 1.15, ls: 1.15, lh: 15, total: 1700, s0: 12, s1: 60,  base: 50, per: 7,  camW: 34 },
 };
 
 // ---------- glyph helpers for small drawn labels (svg + canvas) ----------
@@ -32,13 +32,14 @@ function glyphLines(ch) {
 function textLines(str, ls = 1.8) {
   const out = [];
   let x = 0;
-  for (const ch of str) {
-    if (ch === ' ') { x += 4.4; continue; }
+  const cs = [...str];
+  cs.forEach((ch, i) => {
+    if (ch === ' ') { x += 4.4; return; }
     const g = glyphLines(ch);
-    if (!g) { x += 2; continue; }
-    for (const l of g.lines) out.push(l.map(([a, b]) => [a + x, b]));
-    x += g.w + ls;
-  }
+    if (g) for (const l of g.lines) out.push(l.map(([a, b]) => [a + x, b]));
+    const nx = cs[i + 1];
+    x += nx && nx !== ' ' ? advance(ch, nx, ls) : (g ? g.w : 2) + ls;
+  });
   return { lines: out, w: x - ls };
 }
 // svg path for a label with its baseline at (x, y) in px
@@ -129,6 +130,7 @@ function build(b) {
   b.glyphs = lo.glyphCount;
   const bot = btn ? PILL_K - PILL_R : art ? art.bot : -(lo.lines - 1) * S.lh - 3.5;
   b.bbox = { x: 0, y: bot, w: wMax, h: (art ? art.top : 8) - bot };
+  if (b.state === 'done') merge(b);
 }
 
 let nextFree = 0;
@@ -160,7 +162,26 @@ function finish(b) {
   clearTimeout(b.timer);
   b.state = 'done';
   b.el.classList.add('done');
-  b.paths?.forEach((p) => (p.style.animation = ''));
+  merge(b);
+}
+// A drawn block needs no per-stroke paths: opaque strokes of one width become one path
+// (they share colour, so overlaps look the same). Faint strokes stay apart, since they would blend.
+function merge(b) {
+  if (!b.paths?.length) return;
+  const groups = new Map();
+  for (const p of b.paths) {
+    if (p.hasAttribute('stroke-opacity')) { p.style.animation = ''; continue; }
+    const w = p.getAttribute('stroke-width');
+    groups.set(w, (groups.get(w) || '') + p.getAttribute('d'));
+    p.remove();
+  }
+  const svg = b.el.querySelector('svg'), ul = svg.querySelector('.ul');
+  for (const [w, d] of groups) {
+    const m = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    m.setAttribute('d', d); m.setAttribute('pathLength', '1'); m.setAttribute('stroke-width', w);
+    svg.insertBefore(m, ul);
+  }
+  b.paths = null;
 }
 
 // ---------- the integral ----------
@@ -219,10 +240,11 @@ function buildIntegral() {
   buildCalc(host, { x: P.xc + P.wm / 2 + (m ? 3 : 5), y0: y0 + (m ? 10 : 30), y1: y1 - (m ? 10 : 30), avoid: tickYs });
 }
 
-let reveal = 0;
+let reveal = 0, docH = document.documentElement.scrollHeight;
+new ResizeObserver(() => (docH = document.documentElement.scrollHeight)).observe(document.body);
 function updateIntegral(dt) {
   if (!ig) return;
-  const vh = innerHeight, max = Math.max(1, document.documentElement.scrollHeight - vh);
+  const vh = innerHeight, max = Math.max(1, docH - vh);
   const prog = clamp(scrollY / max, 0, 1);
   const target = Math.min(ig.H + 80, scrollY + vh * (0.72 + 0.28 * prog ** 3) + prog ** 6 * 80);
   reveal = REDUCE ? target : reveal + (target - reveal) * (1 - Math.exp(-dt / 1000 * 3.2));
@@ -435,42 +457,43 @@ function graph(now, dt) {
 const wc = $('#wave'), wx = wc.getContext('2d');
 let waveOn = true;
 new IntersectionObserver(([e]) => (waveOn = e.isIntersecting)).observe(wc);
+// sizes come from a ResizeObserver, so drawing never forces a layout; the Gaussian factor and
+// the dashed envelope depend only on the size and are computed once per size
+let WW = 0, WH = 0, envPath = null;
+const GAUSS = Float64Array.from({ length: 241 }, (_, i) => { const x = -10 + (20 * i) / 240; return Math.exp(-(x * x) / 16); });
+new ResizeObserver(() => { WW = wc.clientWidth; WH = wc.clientHeight; envPath = null; }).observe(wc);
 function wave(now) {
-  if (!waveOn) return;
-  const d = Math.min(2, devicePixelRatio || 1), w = wc.clientWidth, h = wc.clientHeight;
+  if (!waveOn || !WW) return;
+  const d = Math.min(2, devicePixelRatio || 1), w = WW, h = WH;
   if (wc.width !== Math.round(w * d)) { wc.width = Math.round(w * d); wc.height = Math.round(h * d); }
   wx.setTransform(d, 0, 0, d, 0, 0);
   wx.clearRect(0, 0, w, h);
-  const t = REDUCE ? 0 : now / 1000;
-  const curves = [[0, '#ece7dd', 1, 1]];
-  for (const [ph, col, amp, sp] of curves) {
-    wx.strokeStyle = col;
-    wx.lineWidth = 1.4;
-    wx.beginPath();
-    for (let i = 0; i <= 240; i++) {
-      const x = -10 + (20 * i) / 240;
-      const y = amp * Math.sin(x * sp - t * 1.6 + ph) * Math.exp(-(x * x) / 16);
-      const px = (i / 240) * w, py = h / 2 - y * h * 0.4;
-      i ? wx.lineTo(px, py) : wx.moveTo(px, py);
-    }
-    wx.stroke();
+  const t = REDUCE ? 0 : now / 1000, ph = t * 1.6;
+  wx.strokeStyle = '#ece7dd';
+  wx.lineWidth = 1.4;
+  wx.beginPath();
+  for (let i = 0; i <= 240; i++) {
+    const x = -10 + (20 * i) / 240;
+    const px = (i / 240) * w, py = h / 2 - Math.sin(x - ph) * GAUSS[i] * h * 0.4;
+    i ? wx.lineTo(px, py) : wx.moveTo(px, py);
   }
+  wx.stroke();
   // envelope ±e^(−x²/16), and a point riding one crest at the phase velocity
   const X = (x) => ((x + 10) / 20) * w, Y = (y) => h / 2 - y * h * 0.4;
+  if (!envPath) {
+    envPath = [1, -1].map((sg) => {
+      const p = new Path2D();
+      for (let i = 0; i <= 120; i++) { const x = -10 + (20 * i) / 120; (i ? p.lineTo : p.moveTo).call(p, X(x), Y(sg * Math.exp(-(x * x) / 16))); }
+      return p;
+    });
+  }
   wx.strokeStyle = 'rgba(236,231,221,.28)';
   wx.lineWidth = 1;
   wx.setLineDash([3, 4]);
-  for (const sg of [1, -1]) {
-    wx.beginPath();
-    for (let i = 0; i <= 120; i++) {
-      const x = -10 + (20 * i) / 120;
-      i ? wx.lineTo(X(x), Y(sg * Math.exp(-(x * x) / 16))) : wx.moveTo(X(x), Y(sg * Math.exp(-(x * x) / 16)));
-    }
-    wx.stroke();
-  }
+  for (const p of envPath) wx.stroke(p);
   wx.setLineDash([]);
-  const P4 = 4 * Math.PI, xc = ((((t * 1.6 + Math.PI / 2 + P4 / 2) % P4) + P4) % P4) - P4 / 2;
-  const env = Math.exp(-(xc * xc) / 16), yc = Math.sin(xc - t * 1.6) * env;
+  const P4 = 4 * Math.PI, xc = ((((ph + Math.PI / 2 + P4 / 2) % P4) + P4) % P4) - P4 / 2;
+  const env = Math.exp(-(xc * xc) / 16), yc = Math.sin(xc - ph) * env;
   wx.fillStyle = `rgba(236,231,221,${env.toFixed(3)})`;
   wx.beginPath(); wx.arc(X(xc), Y(yc), 3, 0, 7); wx.fill();
 }
@@ -580,6 +603,7 @@ blocks.forEach((b) => {
     if (b.state !== 'done') return;
     b.state = 'idle';
     b.el.classList.remove('done');
+    build(b);
     start(b);
   });
 });
