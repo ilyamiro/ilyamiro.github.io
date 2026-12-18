@@ -172,7 +172,7 @@ function buildIntegral() {
   const H = $('.col').offsetHeight;
   host.style.height = H + 'px';
   const m = mobile();
-  const P = m ? { xc: 30, scale: 0.028, top: 22, lu: 1.6 } : { xc: 92, scale: 0.075, top: 30, lu: 2.6 };
+  const P = m ? { xc: 30, scale: 0.028, top: 22, lu: 2.8 } : { xc: 92, scale: 0.075, top: 30, lu: 5.2 };
   P.wm = 236 * P.scale; // stem width at the extender
   const top = P.top, bottom = H - P.top;
   const y0 = top + (GLYPH.yMax - GLYPH.cut) * P.scale, y1 = bottom - (GLYPH.cut - GLYPH.yMin) * P.scale; // extender
@@ -183,7 +183,7 @@ function buildIntegral() {
   P.limBot = [P.xc + P.wm / 2 + 10, bottom - 2];
 
   // limits of integration, drawn with the formula font
-  const lims = `<path class="lim" d="${labelPath('∞', P.limTop[0], P.limTop[1], P.lu)}"/>` +
+  const lims = `<path class="lim" d="${labelPath('∞', P.limTop[0], P.limTop[1], P.lu * 1.5)}"/>` +
     `<path class="lim" d="${labelPath('0', P.limBot[0], P.limBot[1], P.lu)}"/>`;
 
   // section ticks
@@ -205,10 +205,10 @@ function buildIntegral() {
       <clipPath id="rv"><rect id="rvr" x="-40" y="-40" width="${W + 80}" height="0"/></clipPath>
     </defs>
     <g fill="#fff" opacity=".05">${shape}</g>
-    <g opacity=".12" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round">${lims}${ticks.replace(/<a[^>]*>|<\/a>|<rect[^>]*\/>/g, '')}</g>
+    <g opacity=".12" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"><g stroke-width="1.7">${lims}</g>${ticks.replace(/<a[^>]*>|<\/a>|<rect[^>]*\/>/g, '')}</g>
     <g clip-path="url(#rv)">
       <g fill="#ece7dd">${shape}</g>
-      <g fill="none" stroke="#ece7dd" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${lims}</g>
+      <g fill="none" stroke="#ece7dd" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${lims}</g>
       <g fill="none" stroke="#ece7dd" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" style="--x:0">${ticks}</g>
     </g>
   </svg>`;
