@@ -207,7 +207,7 @@ function buildIntegral() {
     <g fill="#fff" opacity=".05">${shape}</g>
     <g opacity=".12" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"><g stroke-width="1.7">${lims}</g>${ticks.replace(/<a[^>]*>|<\/a>|<rect[^>]*\/>/g, '')}</g>
     <g clip-path="url(#rv)">
-      <g fill="#ece7dd">${shape}</g>
+      <g fill="#ece7dd" stroke="#ece7dd" stroke-width="1" stroke-linejoin="round">${shape}</g>
       <g fill="none" stroke="#ece7dd" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${lims}</g>
       <g fill="none" stroke="#ece7dd" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" style="--x:0">${ticks}</g>
     </g>
@@ -435,6 +435,24 @@ function wave(now) {
     }
     wx.stroke();
   }
+  // envelope ±e^(−x²/16), and a point riding one crest at the phase velocity
+  const X = (x) => ((x + 10) / 20) * w, Y = (y) => h / 2 - y * h * 0.4;
+  wx.strokeStyle = 'rgba(236,231,221,.28)';
+  wx.lineWidth = 1;
+  wx.setLineDash([3, 4]);
+  for (const sg of [1, -1]) {
+    wx.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const x = -10 + (20 * i) / 120;
+      i ? wx.lineTo(X(x), Y(sg * Math.exp(-(x * x) / 16))) : wx.moveTo(X(x), Y(sg * Math.exp(-(x * x) / 16)));
+    }
+    wx.stroke();
+  }
+  wx.setLineDash([]);
+  const P4 = 4 * Math.PI, xc = ((((t * 1.6 + Math.PI / 2 + P4 / 2) % P4) + P4) % P4) - P4 / 2;
+  const env = Math.exp(-(xc * xc) / 16), yc = Math.sin(xc - t * 1.6) * env;
+  wx.fillStyle = `rgba(236,231,221,${env.toFixed(3)})`;
+  wx.beginPath(); wx.arc(X(xc), Y(yc), 3, 0, 7); wx.fill();
 }
 
 // ---------- background: Conway's Game of Life ----------
