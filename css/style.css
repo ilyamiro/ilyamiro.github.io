@@ -15,7 +15,7 @@ body { font-family: 'STIX Two Text', Georgia, serif; overflow-x: hidden; min-hei
 ::selection { background: #4d9ae655; }
 
 main { position: relative; z-index: 1; }
-#life { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 0; opacity: .085; image-rendering: pixelated;
+#life { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 0; opacity: .05; image-rendering: pixelated;
   /* 2px lines between the 10px cells */
   -webkit-mask-image: linear-gradient(90deg, transparent 1px, #000 1px, #000 9px, transparent 9px), linear-gradient(transparent 1px, #000 1px, #000 9px, transparent 9px);
   mask-image: linear-gradient(90deg, transparent 1px, #000 1px, #000 9px, transparent 9px), linear-gradient(transparent 1px, #000 1px, #000 9px, transparent 9px);
