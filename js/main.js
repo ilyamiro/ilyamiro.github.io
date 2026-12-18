@@ -1,5 +1,5 @@
 import { GLYPHS, layout, sample, tex, num, shift } from './glyphs.js';
-import { LOGO, LOGO_W } from './logo.js';
+import { ART, outline } from './art.js';
 import { integralPath, integralPieces, GLYPH, STEM_X } from './integral.js';
 
 const $ = (s) => document.querySelector(s);
@@ -14,10 +14,11 @@ const mobile = () => innerWidth < 900;
 const SIZES = {
   hero:  { unit: 13,   mob: 1,   sw: 3,  ls: 2,   lh: 15, fit: true, total: 1500, s0: 90, s1: 200, base: 140, per: 30, camW: 64 },
   h:     { unit: 5,    mob: .8,  sw: 1.9,  ls: 1.9, lh: 15, total: 800,  s0: 60, s1: 140, base: 90, per: 16, camW: 44 },
-  h3:    { unit: 3.1,  mob: .9,  sw: 1.6,  ls: 1.8, lh: 15, total: 800,  s0: 40, s1: 110, base: 70, per: 12, camW: 38 },
+  h3:    { unit: 3.1,  mob: .9,  sw: 2.3,  ls: 1.8, lh: 15, total: 800,  s0: 40, s1: 110, base: 70, per: 12, camW: 38 },
   body:  { unit: 2.2,  mob: .95, sw: 1.35, ls: 1.7, lh: 16, total: 3400, s0: 9,  s1: 60,  base: 60, per: 8,  camW: 34 },
   btn:   { unit: 2.1,  mob: 1,   sw: 1.25, ls: 1.7, lh: 16, total: 900,  s0: 30, s1: 80,  base: 60, per: 7,  camW: 44 },
   logo:  { unit: 3.4,  mob: 1,   sw: 1.2,  ls: 0,   lh: 15, total: 2400, s0: 60, s1: 260, base: 20, per: 25, camW: 26 },
+  fig:   { unit: 19,   mob: .8,  sw: 1.3,  ls: 0,   lh: 15, total: 2600, s0: 500, s1: 900, base: 90, per: 55, camW: 20 },
   small: { unit: 1.75, mob: 1,   sw: 1.15, ls: 1.7, lh: 16, total: 1700, s0: 12, s1: 60,  base: 50, per: 7,  camW: 34 },
 };
 
@@ -45,14 +46,12 @@ function labelPath(str, x, y, u) {
 }
 const strokeCount = (s) => layout(s, Infinity, 1, 1).strokes.length;
 
-// the Serpantinum logo: each contour is one "glyph", each segment a cubic Bézier or a line
-const logoPrim = (g) => g.length === 8
-  ? { k: 'C', pts: [[g[0], g[1]], [g[2], g[3]], [g[4], g[5]], [g[6], g[7]]] }
-  : { k: 'L', x1: g[0], y1: g[1], x2: g[2], y2: g[3] };
-const logoLayout = () => ({
-  lines: 1, widths: [LOGO_W], glyphCount: LOGO.length,
-  strokes: LOGO.flatMap((contour, gi) => contour.map((g) => ({ prim: logoPrim(g), gi }))),
+// a drawing from art.js: each part is one "glyph"
+const artLayout = (a) => ({
+  lines: 1, widths: [a.w], glyphCount: a.parts.length,
+  strokes: a.parts.flatMap((part, gi) => part.prims.map((prim) => ({ prim, gi }))),
 });
+const artOf = (el) => ART[el.dataset.art];
 
 // a button outline around a label of width w: a stadium (two lines, two half circles), r = its radius
 const PILL_R = 7.4, PILL_K = 3.2, PILL_X = 2.2; // PILL_X: extra room either side of the label
@@ -67,6 +66,9 @@ function pill(w) {
 }
 
 // ---------- text blocks ----------
+const born = new Date(2008, 3, 9), today = new Date();
+const age = today.getFullYear() - born.getFullYear() - (today < new Date(today.getFullYear(), 3, 9));
+document.querySelectorAll('[data-age]').forEach((el) => (el.textContent = age));
 const blocks = [...document.querySelectorAll('.tb')].map((el, i) => ({
   el, i, text: el.textContent.replace(/\s+/g, ' ').trim(), size: el.dataset.size || 'body', state: 'idle',
 }));
@@ -80,8 +82,8 @@ function build(b) {
   const pad = 2 * unit;
   const btn = b.el.classList.contains('btn');
   const oneLine = btn || b.el.closest('.links'); // sized by their text, never wrapped
-  const logo = b.el.classList.contains('logo');
-  const lo = logo ? logoLayout() : layout(b.text, oneLine ? Infinity : (avail - pad) / unit, S.ls, S.lh);
+  const art = artOf(b.el);
+  const lo = art ? artLayout(art) : layout(b.text, oneLine ? Infinity : (avail - pad) / unit, S.ls, S.lh);
   let wMax = Math.max(...lo.widths);
   if (btn) { // the outline is drawn first, then the label inside it
     lo.strokes = [...pill(wMax).map((prim) => ({ prim, gi: 0 })), ...lo.strokes.map((s) => ({ prim: shift(s.prim, PILL_R + PILL_X, 0), gi: s.gi + 1 }))];
@@ -107,13 +109,12 @@ function build(b) {
       w = rd;
     } else d = pts.map(([x, y], q) => `${q ? 'L' : 'M'}${X(x)} ${Y(y)}`).join('');
     paths += `<path d="${d}" pathLength="1" stroke-width="${w}" style="--c:${c}"/>`;
-    return { pts, cum, len: Math.max(len, 0.5), gi: s.gi, c, bb: [x0, y0, x1, y1], html: tex(s.prim) };
+    return { pts, cum, len: Math.max(len, 0.5), gi: s.gi, ch: s.ch, c, bb: [x0, y0, x1, y1], html: tex(s.prim) };
   });
-  if (logo) { // the region the outline encloses, filled once it is drawn
+  const filled = art ? art.parts.filter((p) => p.fill) : [];
+  if (filled.length) { // the region the outlines enclose, filled once they are drawn
     const P = (x, y) => `${X(x)} ${Y(y)}`;
-    const d = LOGO.map((c) => `M${P(c[0][0], c[0][1])}` + c.map((g) => g.length === 8
-      ? `C${P(g[2], g[3])} ${P(g[4], g[5])} ${P(g[6], g[7])}` : `L${P(g[2], g[3])}`).join('') + 'Z').join('');
-    paths = `<path class="fill" d="${d}" fill-rule="evenodd"/>` + paths;
+    paths = `<path class="fill" d="${filled.map((p) => outline(p.prims, P)).join('')}" fill-rule="evenodd"/>` + paths;
   }
   if (b.el.tagName === 'A' && !btn) paths += `<path class="ul" d="M${X(0)} ${Y(-2.2)}L${X(wMax)} ${Y(-2.2)}" pathLength="1" stroke-width="${S.sw}"/>`;
 
@@ -125,8 +126,8 @@ function build(b) {
   b.el.insertAdjacentHTML('beforeend', `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="${ml}">${paths}</svg>`);
   b.paths = [...b.el.querySelectorAll('svg path:not(.ul):not(.fill)')];
   b.glyphs = lo.glyphCount;
-  const bot = btn ? PILL_K - PILL_R : -(lo.lines - 1) * S.lh - 3.5;
-  b.bbox = { x: 0, y: bot, w: wMax, h: (logo ? 9.5 : 8) - bot };
+  const bot = btn ? PILL_K - PILL_R : art ? art.bot : -(lo.lines - 1) * S.lh - 3.5;
+  b.bbox = { x: 0, y: bot, w: wMax, h: (art ? art.top : 8) - bot };
 }
 
 let nextFree = 0;
@@ -243,11 +244,19 @@ function integralFormulas() {
   const { P, y0, y1 } = ig, ext = Math.round((y1 - y0) / P.scale);
   rows.push(`<i>x</i> = 948 <span class="r">{−2273 ≤ <i>y</i> ≤ −2273 + ${ext}}</span>`,
     `<i>x</i> = 1184 <span class="r">{−2277 − ${ext} ≤ <i>y</i> ≤ −2277}</span>`);
-  return rows.map((html, i) => ({ html, c: COLORS[(i + 3) % COLORS.length], keep: true }));
+  return rows.map((html, i) => ({ html, c: COLORS[(i + 3) % COLORS.length], keep: true, what: 'the integral sign', g: '∫' }));
 }
 
 // ---------- formula feed ----------
 const list = $('#fx-list'), countEl = $('#fx-count');
+const nowFx = $('#now-fx'), nowWhat = $('#now-what'), nowSw = $('#now-sw');
+const ART_NAME = { serpantinum: 'the Serpantinum logo', ski: 'the Ski logo', tesseract: 'a tesseract and a pawn' };
+const short = (t) => (t.length > 26 ? t.slice(0, 25).trimEnd() + '…' : t);
+function describe(b, s) {
+  if (b.el.dataset.art) return ART_NAME[b.el.dataset.art];
+  if (!s.ch) return `the outline of “${short(b.text)}”`;
+  return `${s.ch.toLowerCase() === s.ch.toUpperCase() ? '' : 'letter '}${s.ch} in “${short(b.text)}”`;
+}
 const queue = [];
 let plotted = 0, lastRow = 0, focus = null;
 
@@ -262,7 +271,7 @@ function feed(now) {
   if (f && f.state === 'drawing') {
     while (f.emit < f.strokes.length && f.t0 + f.strokes[f.emit].t <= now) {
       const s = f.strokes[f.emit++];
-      queue.push({ html: s.html, c: s.c, n: ++plotted });
+      queue.push({ html: s.html, c: s.c, n: ++plotted, what: describe(f, s), g: f.el.dataset.art ? '' : s.ch || '' });
     }
   }
   const loose = queue.filter((q) => !q.keep);
@@ -271,7 +280,10 @@ function feed(now) {
     const s = queue.shift();
     const r = document.createElement('div');
     r.className = 'row';
-    r.innerHTML = `<span class="n">${s.n ?? ++plotted}</span><span class="sw" style="--c:${s.c}"></span><span class="fx">${s.html}</span>`;
+    r.innerHTML = `<span class="n">${s.n ?? ++plotted}</span><span class="sw" style="--c:${s.c}"></span><span class="fx">${s.html}</span><span class="g">${s.g || ''}</span>`;
+    nowFx.innerHTML = s.html;
+    nowWhat.textContent = s.what;
+    nowSw.style.setProperty('--c', s.c);
     list.append(r);
     while (list.children.length > 34) list.firstElementChild.remove();
     countEl.textContent = plotted;
@@ -367,18 +379,31 @@ function graph(now, dt) {
 
   // the strokes of the block being written
   if (f) {
-    gx.lineWidth = 2.3;
     for (const st2 of f.strokes) {
       const p = f.state === 'done' ? 1 : clamp((now - f.t0 - st2.t) / st2.d, 0, 1);
       if (p <= 0) continue;
       const [bx0, by0, bx1, by1] = st2.bb;
       if (bx1 < x0 || bx0 > x1 || by1 < y0 || by0 > y1) continue;
       gx.strokeStyle = st2.c;
+      gx.globalAlpha = p < 1 ? 1 : 0.55;
+      gx.lineWidth = p < 1 ? 3 : 2.1;
       partial(st2, p, X, Y);
     }
+    gx.globalAlpha = 1;
   }
   if (pen) {
     const px = X(pen[0]), py = Y(pen[1]);
+    const s2 = f.strokes[f.emit - 1], p2 = clamp((now - f.t0 - s2.t) / s2.d, 0, 1);
+    const q = pointAt(s2, clamp(p2 + 0.02, 0, 1)), o = pointAt(s2, clamp(p2 - 0.02, 0, 1));
+    const dx = X(q[0]) - X(o[0]), dy = Y(q[1]) - Y(o[1]), dl = Math.hypot(dx, dy);
+    if (dl > 0.01 && s2.len > 0.6) { // tangent line at the pen
+      const ux = (dx / dl) * 46, uy = (dy / dl) * 46;
+      gx.strokeStyle = 'rgba(236,231,221,.32)'; gx.lineWidth = 1; gx.setLineDash([3, 4]);
+      gx.beginPath(); gx.moveTo(px - ux, py - uy); gx.lineTo(px + ux, py + uy); gx.stroke();
+      gx.setLineDash([]);
+    }
+    gx.strokeStyle = 'rgba(236,231,221,.55)'; gx.lineWidth = 1;
+    gx.beginPath(); gx.arc(px, py, 6, 0, Math.PI * 2); gx.stroke();
     gx.fillStyle = '#ece7dd'; gx.beginPath(); gx.arc(px, py, 2.6, 0, Math.PI * 2); gx.fill();
     gx.strokeStyle = 'rgba(236,231,221,.75)';
     canvasLabel(`(${fmt(pen[0])}, ${fmt(pen[1])})`, px + 10, py - 9, 1.05);
@@ -411,12 +436,58 @@ function wave(now) {
   }
 }
 
+// ---------- background: the slope field of dy/dx = f(x, y), and a few of its solution curves ----------
+// f(x, y) = sin(x − τ)·cos(0.7y) + 0.35 sin(0.5x + y), where τ follows the scroll.
+const fc = $('#field'), fx = fc.getContext('2d');
+let FW = 0, FH = 0, fdpr = 1, lastTau = null;
+const slope = (x, y, tau) => Math.sin(x - tau) * Math.cos(0.7 * y) + 0.35 * Math.sin(0.5 * x + y);
+function sizeField() {
+  fdpr = Math.min(2, devicePixelRatio || 1);
+  FW = innerWidth; FH = innerHeight;
+  fc.width = Math.round(FW * fdpr); fc.height = Math.round(FH * fdpr);
+  lastTau = null;
+}
+function field(now) {
+  const tau = scrollY / 700 + (REDUCE ? 0 : now / 40000);
+  if (lastTau !== null && Math.abs(tau - lastTau) < 0.0015) return;
+  lastTau = tau;
+  const U = 90, step = mobile() ? 30 : 34; // px per unit, spacing of the field marks
+  fx.setTransform(fdpr, 0, 0, fdpr, 0, 0);
+  fx.clearRect(0, 0, FW, FH);
+  fx.lineCap = 'round';
+  fx.strokeStyle = 'rgba(236,231,221,.075)';
+  fx.lineWidth = 1;
+  fx.beginPath();
+  for (let py = step / 2; py < FH; py += step) for (let px = step / 2; px < FW; px += step) {
+    const m = slope(px / U, -py / U, tau), k = 5.5 / Math.hypot(1, m);
+    fx.moveTo(px - k, py + m * k); fx.lineTo(px + k, py - m * k);
+  }
+  fx.stroke();
+  // solution curves y(x) through a few starting heights, by RK4
+  fx.lineWidth = 1.2;
+  const h = 4 / U;
+  [0.16, 0.38, 0.62, 0.86].forEach((v, i) => {
+    let x = 0, y = -(FH * v) / U;
+    fx.strokeStyle = COLORS[i % COLORS.length];
+    fx.globalAlpha = 0.16;
+    fx.beginPath(); fx.moveTo(0, -y * U);
+    while (x * U < FW) {
+      const k1 = slope(x, y, tau), k2 = slope(x + h / 2, y + (h / 2) * k1, tau);
+      const k3 = slope(x + h / 2, y + (h / 2) * k2, tau), k4 = slope(x + h, y + h * k3, tau);
+      y += (h / 6) * (k1 + 2 * k2 + 2 * k3 + k4); x += h;
+      fx.lineTo(x * U, -y * U);
+    }
+    fx.stroke();
+  });
+  fx.globalAlpha = 1;
+}
+
 // ---------- boot ----------
 function countFooter() {
   const cb = blocks.find((b) => b.el.hasAttribute('data-count'));
   if (!cb) return;
   const tpl = cb.text;
-  const base = blocks.filter((b) => b !== cb).reduce((s, b) => s + strokeCount(b.text) + (b.el.classList.contains('btn') ? 4 : 0) + (b.el.classList.contains('logo') ? logoLayout().strokes.length : 0), 0) + integralCount();
+  const base = blocks.filter((b) => b !== cb).reduce((s, b) => s + strokeCount(b.text) + (b.el.classList.contains('btn') ? 4 : 0) + (artOf(b.el) ? artLayout(artOf(b.el)).strokes.length : 0), 0) + integralCount();
   let n = base;
   for (let i = 0; i < 8; i++) {
     const nn = base + strokeCount(tpl.replace('{n}', n));
@@ -431,6 +502,7 @@ function buildAll() {
   blocks.forEach(build);
   buildIntegral();
   sizeGraph();
+  sizeField();
 }
 
 countFooter();
@@ -471,6 +543,7 @@ function frame(now) {
   feed(now);
   if (!mobile()) graph(now, dt);
   wave(now);
+  field(now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

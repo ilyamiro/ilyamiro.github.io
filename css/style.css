@@ -4,7 +4,7 @@
   --mute: #7d7f8a;
   --line: rgba(255, 255, 255, .07);
   --gut: 214px;
-  --panel-w: clamp(340px, 33vw, 520px);
+  --panel-w: clamp(380px, 37vw, 600px);
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -12,7 +12,8 @@ html { background: var(--bg); color: var(--ink); scroll-behavior: smooth; }
 body { font-family: 'STIX Two Text', Georgia, serif; overflow-x: hidden; min-height: 100vh; }
 ::selection { background: #4d9ae655; }
 
-main { position: relative; }
+main { position: relative; z-index: 1; }
+#field { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 #integral { position: absolute; left: 0; top: 0; width: var(--gut); pointer-events: none; }
 #integral svg { display: block; overflow: visible; }
 #integral a { pointer-events: auto; cursor: pointer; }
@@ -38,7 +39,7 @@ section { padding-top: 18vh; }
 .shots { display: grid; gap: .7rem; margin: 1.3rem 0 1rem; }
 .shots.two { grid-template-columns: 1fr 1fr; }
 .shots a { display: block; }
-.shots img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+.shots img { display: block; background: var(--bg); width: 100%; height: auto; border: 1px solid var(--line); }
 .shots.two img { aspect-ratio: 16 / 9; object-fit: cover; }
 .shots figcaption { grid-column: 1 / -1; font-size: 15px; color: var(--mute); }
 footer { padding-top: 22vh; }
@@ -94,11 +95,18 @@ button.tb { background: none; border: 0; font: inherit; cursor: pointer; }
 }
 .ph .cnt { margin-left: auto; font-variant-numeric: tabular-nums; }
 .ph b { color: var(--ink); font-weight: 400; }
-#graph { display: block; width: 100%; aspect-ratio: 5 / 4; max-height: 48vh; border-bottom: 1px solid var(--line); }
+#graph { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 50vh; border-bottom: 1px solid var(--line); }
+.now { padding: 1rem 1.2rem 1.1rem; border-bottom: 1px solid var(--line); flex: none; }
+.now .what { display: flex; align-items: center; gap: .55rem; font-size: 13px; color: var(--mute); margin-bottom: .45rem; white-space: nowrap; overflow: hidden; }
+.now .sw { width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--mute)); flex: none; transition: background .3s; }
+.now .fx { font-size: 21px; line-height: 1.35; min-height: 1.35em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.now i { font-style: italic; }
+.now sup { font-size: .66em; }
+.now .r { color: var(--mute); margin-left: .35em; font-size: .85em; }
 #fx-list {
   flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
   padding: .4rem 0 .6rem;
-  -webkit-mask-image: linear-gradient(transparent, #000 38%); mask-image: linear-gradient(transparent, #000 38%);
+  -webkit-mask-image: linear-gradient(transparent, #000 45%); mask-image: linear-gradient(transparent, #000 45%);
 }
 .row {
   display: flex; align-items: center; gap: .7rem; padding: .42rem 1rem; flex: none;
@@ -107,7 +115,9 @@ button.tb { background: none; border: 0; font: inherit; cursor: pointer; }
 }
 .row .n { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--mute); width: 2.6rem; text-align: right; flex: none; }
 .row .sw { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 30%, transparent); flex: none; }
-.row .fx { overflow: hidden; text-overflow: ellipsis; }
+.row .fx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: rgba(236, 231, 221, .78); }
+.row:last-child .fx { color: var(--ink); }
+.row .g { flex: none; width: 1.4rem; text-align: center; font-size: 14px; color: var(--mute); }
 .row i { font-style: italic; }
 .row sup { font-size: .68em; }
 .row .r { color: var(--mute); margin-left: .35em; font-size: .92em; }
@@ -118,9 +128,10 @@ button.tb { background: none; border: 0; font: inherit; cursor: pointer; }
   :root { --gut: 74px; }
   .col { width: calc(100vw - var(--gut) - 22px); padding-bottom: 130px; }
   .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 92px; border-left: 0; border-top: 1px solid var(--line); }
-  .ph, #graph { display: none; }
+  .ph, #graph, .now { display: none; }
   #fx-list { padding: .2rem 0; }
   .row { font-size: 13px; padding: .32rem .7rem; }
+  .row .g { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

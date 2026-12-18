@@ -13,13 +13,14 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <canvas id="field" aria-hidden="true"></canvas>
   <main id="main">
     <div id="integral" aria-hidden="true"></div>
 
     <div class="col">
       <header class="hero" id="top">
         <h1 class="tb" data-size="hero">ilyamiro</h1>
-        <p class="tb dim" data-size="small">open-source developer · 5d chess researcher</p>
+        <p class="tb dim" data-size="small">Open-source developer · 5D chess researcher</p>
         <figure class="wave" aria-hidden="true">
           <canvas id="wave"></canvas>
           <figcaption><i>y</i> = sin(<i>x</i> − <i>t</i>) · <i>e</i><sup>−<i>x</i>²/16</sup></figcaption>
@@ -27,85 +28,87 @@
       </header>
 
       <section id="about">
-        <h2 class="tb" data-size="h">about</h2>
-        <p class="tb">hi. this is a placeholder for a few lines about me: what i build, what i enjoy and what i am learning right now.</p>
-        <p class="tb">every letter on this page is drawn from lines, circles and curves. each one is a formula, and you can watch them being plotted on the right.</p>
+        <h2 class="tb" data-size="h">About me</h2>
+        <p class="tb">An <span data-age>18</span> year old studying the IB (International Baccalaureate), in year 2 of the Diploma Programme. An enthusiastic open-source developer from Denmark.</p>
       </section>
 
       <section id="projects">
-        <h2 class="tb" data-size="h">projects</h2>
+        <h2 class="tb" data-size="h">Projects</h2>
         <article class="proj">
           <div class="ptitle">
-            <div class="tb logo" data-size="logo" aria-hidden="true"></div>
-            <h3 class="tb" data-size="h3">serpantinum</h3>
+            <div class="tb logo" data-size="logo" data-art="serpantinum" aria-hidden="true"></div>
+            <h3 class="tb" data-size="h3">Serpantinum</h3>
           </div>
-          <p class="tb">a desktop shell for wayland. bar, widgets, lock screen, launcher and settings in one place, with a community that shares its setups as presets.</p>
+          <p class="tb">A desktop shell for Wayland with a big community and years of development.</p>
           <figure class="shots two">
             <a href="img/serpantinum-lyrics.webp" target="_blank"><img src="img/serpantinum-lyrics.webp" width="1280" height="720" loading="lazy" alt="serpantinum with the music player showing synced lyrics, over a forest road wallpaper"></a>
             <a href="img/serpantinum-widgets.webp" target="_blank"><img src="img/serpantinum-widgets.webp" width="1280" height="720" loading="lazy" alt="serpantinum with stopwatch and clock widgets over a painting of a ship in a storm"></a>
           </figure>
-          <p class="tb dim" data-size="small">qml · rust · c++ · 8074 stars · 405 forks</p>
+          <p class="tb dim" data-size="small">QML · Rust · C++ · 8074 stars · 405 forks</p>
           <div class="links">
             <a class="tb link" data-size="small" href="https://serpantinum.dev">serpantinum.dev →</a>
-            <a class="tb link" data-size="small" href="https://github.com/ilyamiro/serpantinum">source →</a>
+            <a class="tb link" data-size="small" href="https://github.com/ilyamiro/serpantinum">Source →</a>
           </div>
         </article>
         <article class="proj">
-          <h3 class="tb" data-size="h3">5d chess research</h3>
-          <p class="tb">how much is a piece worth when it can travel in time? i derive exact move counts for every piece on multiverses of any shape, then test them on 4.1 million positions from 68,000 recorded games and on about 580,000 engine games played for the study.</p>
+          <h3 class="tb" data-size="h3">5D chess research</h3>
+          <p class="tb">Research into chess with time travel: how pieces move and what they are worth when the board is a multiverse.</p>
+          <div class="tb art" data-size="fig" data-art="tesseract" aria-hidden="true"></div>
+          <p class="tb dim" data-size="small">Paper in progress · Python · Rust</p>
+        </article>
+        <article class="proj">
+          <div class="ptitle">
+            <div class="tb logo" data-size="logo" data-art="ski" aria-hidden="true"></div>
+            <h3 class="tb" data-size="h3">Ski</h3>
+          </div>
+          <p class="tb">A file manager in Rust, with plugins for Git, checksums, tags and duplicate files. Packaged for Debian, Fedora, Nix and Docker, and the default file manager in Serpantinum.</p>
           <figure class="shots">
-            <a href="img/5d-timelines.webp" target="_blank"><img src="img/5d-timelines.webp" width="1280" height="720" loading="lazy" alt="a 5d chess game where moves into the past have opened several timelines"></a>
-            <figcaption>from the paper: every move into the past opens a new timeline.</figcaption>
+            <a href="img/ski.webp" target="_blank"><img src="img/ski.webp" width="1080" height="720" loading="lazy" alt="Ski showing a Pictures folder, split diagonally between a light ice-blue theme and a dark navy one"></a>
           </figure>
-          <p class="tb dim" data-size="small">paper in progress · python · rust</p>
+          <p class="tb dim" data-size="small">Rust · 81 stars</p>
+          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/Ski">Source →</a></div>
         </article>
         <article class="proj">
-          <h3 class="tb" data-size="h3">ski</h3>
-          <p class="tb">a file manager in rust, with plugins for git, checksums, tags and duplicate files. packaged for debian, fedora, nix and docker, and the default file manager in serpantinum.</p>
-          <p class="tb dim" data-size="small">rust · 81 stars</p>
-          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/Ski">source →</a></div>
-        </article>
-        <article class="proj">
-          <h3 class="tb" data-size="h3">chesser</h3>
-          <p class="tb">turns any image into a grid of chessboards. every board is a legal position, most of them taken from real lichess games.</p>
+          <h3 class="tb" data-size="h3">Chesser</h3>
+          <p class="tb">Turns any image into a grid of chessboards. Every board is a legal position, most of them taken from real Lichess games.</p>
           <figure class="shots two">
             <a href="img/chesser-forest.webp" target="_blank"><img src="img/chesser-forest.webp" width="960" height="540" loading="lazy" alt="a photo of a misty forest"></a>
             <a href="img/chesser-forest-chess.webp" target="_blank"><img src="img/chesser-forest-chess.webp" width="1400" height="817" loading="lazy" alt="the same forest made of 336 chessboards, each a position from a real lichess game"></a>
-            <figcaption>the forest, and the same forest as 336 positions from real lichess games.</figcaption>
+            <figcaption>The forest, and the same forest as 336 positions from real Lichess games.</figcaption>
           </figure>
-          <p class="tb dim" data-size="small">c · rust · python</p>
-          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/chesser">source →</a></div>
+          <p class="tb dim" data-size="small">C · Rust · Python</p>
+          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/chesser">Source →</a></div>
         </article>
         <article class="proj">
-          <h3 class="tb" data-size="h3">ft9366 fingerprint</h3>
-          <p class="tb">an open-source linux driver for a laptop fingerprint reader that had none, so it works with fprintd for login and sudo. packaged for nixos.</p>
-          <p class="tb dim" data-size="small">c · nix</p>
-          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/ft9366-fingerprint">source →</a></div>
+          <h3 class="tb" data-size="h3">FT9366 fingerprint</h3>
+          <p class="tb">An open-source Linux driver for a laptop fingerprint reader that had none. Matching runs locally, so prints never leave the laptop, and it works with fprintd for login and sudo. Packaged for NixOS.</p>
+          <p class="tb dim" data-size="small">C · Nix</p>
+          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/ft9366-fingerprint">Source →</a></div>
         </article>
         <article class="proj">
-          <h3 class="tb" data-size="h3">stewart</h3>
-          <p class="tb">a desktop voice assistant, with an android app that talks to it directly over tailscale and its own offline speech package, voicesynth.</p>
-          <p class="tb dim" data-size="small">python · kotlin · 24 stars</p>
-          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/stewart">source →</a></div>
+          <h3 class="tb" data-size="h3">Stewart</h3>
+          <p class="tb">A desktop voice assistant, with an Android app that talks to it directly over Tailscale and its own offline speech package, voicesynth.</p>
+          <p class="tb dim" data-size="small">Python · Kotlin · 24 stars</p>
+          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/stewart">Source →</a></div>
         </article>
       </section>
 
       <section id="contact">
-        <h2 class="tb" data-size="h">contact</h2>
-        <p class="tb">find me in any of these places.</p>
+        <h2 class="tb" data-size="h">Contact</h2>
+        <p class="tb">Find me in any of these places.</p>
         <nav class="btns" aria-label="contact links">
-          <a class="tb btn" data-size="btn" href="https://github.com/ilyamiro">github</a>
-          <a class="tb btn" data-size="btn" href="https://t.me/sacrificeit">telegram</a>
-          <a class="tb btn" data-size="btn" href="https://www.youtube.com/@ilyamiro21">youtube</a>
-          <a class="tb btn" data-size="btn" href="https://www.reddit.com/user/ilyamiro1">reddit</a>
+          <a class="tb btn" data-size="btn" href="https://github.com/ilyamiro">GitHub</a>
+          <a class="tb btn" data-size="btn" href="https://t.me/sacrificeit">Telegram</a>
+          <a class="tb btn" data-size="btn" href="https://www.youtube.com/@ilyamiro21">YouTube</a>
+          <a class="tb btn" data-size="btn" href="https://www.reddit.com/user/ilyamiro1">Reddit</a>
           <button class="tb btn" data-size="btn" type="button" data-copy="ilyamiro.work@gmail.com" title="copy email address">ilyamiro.work@gmail.com</button>
-          <button class="tb btn" data-size="btn" type="button" data-copy="ilyamiro" title="copy discord username">discord</button>
+          <button class="tb btn" data-size="btn" type="button" data-copy="ilyamiro" title="copy discord username">Discord</button>
         </nav>
       </section>
 
       <footer>
         <div class="tb right" data-size="h">dx</div>
-        <p class="tb dim" data-size="small" data-count>this page is drawn with {n} equations · 2026</p>
+        <p class="tb dim" data-size="small" data-count>This page is drawn with {n} equations · 2026</p>
       </footer>
     </div>
   </main>
@@ -113,6 +116,7 @@
   <aside class="panel" aria-hidden="true">
     <div class="ph">plotting<span class="cnt"><b id="fx-count">0</b> expressions</span></div>
     <canvas id="graph"></canvas>
+    <div class="now"><div class="what"><span class="sw" id="now-sw"></span><span id="now-what">the integral sign</span></div><div class="fx" id="now-fx"></div></div>
     <div id="fx-list"></div>
   </aside>
 
