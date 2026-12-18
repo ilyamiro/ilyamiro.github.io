@@ -3,7 +3,7 @@ import { integralPath, integralPieces, GLYPH, STEM_X } from './integral.js';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const COLORS = ['#e5625c', '#4d9ae6', '#5cbd6c', '#9a7ae6', '#f39c4a', '#40c3c0'];
+const COLORS = ['#7f9cc0', '#c58b6e', '#93a780']; // dusty blue, clay, sage: muted so they sit close to the ink
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ASC = 9.6, DESC = 4.4; // text-unit padding above the baseline / below the last baseline
 const mobile = () => innerWidth < 900;
