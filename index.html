@@ -19,7 +19,7 @@
     <div class="col">
       <header class="hero" id="top">
         <h1 class="tb" data-size="hero">ilyamiro</h1>
-        <p class="tb dim" data-size="small">open-source developer</p>
+        <p class="tb dim" data-size="small">open-source developer · 5d chess researcher</p>
         <figure class="wave" aria-hidden="true">
           <canvas id="wave"></canvas>
           <figcaption><i>y</i> = sin(<i>x</i> − <i>t</i>) · <i>e</i><sup>−<i>x</i>²/16</sup></figcaption>
@@ -35,19 +35,43 @@
       <section id="projects">
         <h2 class="tb" data-size="h">projects</h2>
         <article class="proj">
-          <h3 class="tb" data-size="h3">project one</h3>
-          <p class="tb">a short description goes here: what it does, what it is made with and why it exists.</p>
-          <a class="tb link" data-size="small" href="https://github.com/ilyamiro">source →</a>
+          <h3 class="tb" data-size="h3">serpantinum</h3>
+          <p class="tb">a desktop shell for wayland: bar, dock, widgets, lock screen, launcher and settings, released almost every week and shared through a community presets site. it runs on hyprland, niri, sway, mango and umbriel.</p>
+          <p class="tb">the services under it are mine too: a rust core that idles at about 24 mb, a c++ pipewire audio engine with its own equalizer, and a rust daemon for display colour.</p>
+          <p class="tb dim" data-size="small">qml · rust · c++ · 8074 stars · 405 forks</p>
+          <div class="links">
+            <a class="tb link" data-size="small" href="https://serpantinum.dev">serpantinum.dev →</a>
+            <a class="tb link" data-size="small" href="https://github.com/ilyamiro/serpantinum">source →</a>
+          </div>
         </article>
         <article class="proj">
-          <h3 class="tb" data-size="h3">project two</h3>
-          <p class="tb">another project. a sentence or two about the problem and how it was solved.</p>
-          <a class="tb link" data-size="small" href="https://github.com/ilyamiro">source →</a>
+          <h3 class="tb" data-size="h3">5d chess research</h3>
+          <p class="tb">how much is a piece worth when it can travel in time? i derive exact move counts for every piece on multiverses of any shape, then test them on 4.1 million positions from 68,000 recorded games and on about 580,000 engine games played for the study.</p>
+          <p class="tb dim" data-size="small">paper in progress · python · rust</p>
         </article>
         <article class="proj">
-          <h3 class="tb" data-size="h3">project three</h3>
-          <p class="tb">room for one more. screenshots, links and details can come later.</p>
-          <a class="tb link" data-size="small" href="https://github.com/ilyamiro">source →</a>
+          <h3 class="tb" data-size="h3">ski</h3>
+          <p class="tb">a file manager in rust, with plugins for git, checksums, tags and duplicate files. packaged for debian, fedora, nix and docker, and the default file manager in serpantinum.</p>
+          <p class="tb dim" data-size="small">rust · 81 stars</p>
+          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/Ski">source →</a></div>
+        </article>
+        <article class="proj">
+          <h3 class="tb" data-size="h3">chesser</h3>
+          <p class="tb">turns any image into a grid of chessboards. every board is a legal position, most of them taken from real lichess games.</p>
+          <p class="tb dim" data-size="small">c · rust · python</p>
+          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/chesser">source →</a></div>
+        </article>
+        <article class="proj">
+          <h3 class="tb" data-size="h3">ft9366 fingerprint</h3>
+          <p class="tb">an open-source linux driver for a laptop fingerprint reader that had none, so it works with fprintd for login and sudo. packaged for nixos.</p>
+          <p class="tb dim" data-size="small">c · nix</p>
+          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/ft9366-fingerprint">source →</a></div>
+        </article>
+        <article class="proj">
+          <h3 class="tb" data-size="h3">stewart</h3>
+          <p class="tb">a desktop voice assistant, with an android app that talks to it directly over tailscale and its own offline speech package, voicesynth.</p>
+          <p class="tb dim" data-size="small">python · kotlin · 24 stars</p>
+          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/stewart">source →</a></div>
         </article>
       </section>
 

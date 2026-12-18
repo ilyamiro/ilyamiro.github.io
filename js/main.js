@@ -68,7 +68,8 @@ function build(b) {
   if (S.fit) unit = Math.min(unit, (avail - 8) / (layout(b.text, Infinity, S.ls, S.lh).widths[0] + 2));
   const pad = 2 * unit;
   const btn = b.el.classList.contains('btn');
-  const lo = layout(b.text, btn ? Infinity : (avail - pad) / unit, S.ls, S.lh);
+  const oneLine = btn || b.el.closest('.links'); // sized by their text, never wrapped
+  const lo = layout(b.text, oneLine ? Infinity : (avail - pad) / unit, S.ls, S.lh);
   let wMax = Math.max(...lo.widths);
   if (btn) { // the outline is drawn first, then the label inside it
     lo.strokes = [...pill(wMax).map((prim) => ({ prim, gi: 0 })), ...lo.strokes.map((s) => ({ prim: shift(s.prim, PILL_R + PILL_X, 0), gi: s.gi + 1 }))];

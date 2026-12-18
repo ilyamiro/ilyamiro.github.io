@@ -26,6 +26,8 @@ main { position: relative; }
 .hero { min-height: 84vh; }
 section { padding-top: 18vh; }
 .proj { margin-top: 3.4rem; }
+.links { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .4rem 1.8rem; margin-top: .6rem; }
+.links .tb, .links .tb + .tb { display: inline-block; margin: 0; }
 footer { padding-top: 22vh; }
 
 /* text blocks: drawn as SVG strokes, real text kept for screen readers */
