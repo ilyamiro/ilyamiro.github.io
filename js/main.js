@@ -1,4 +1,5 @@
-import { GLYPHS, layout, sample, tex, num, piFrac, D2R } from './glyphs.js';
+import { GLYPHS, layout, sample, tex, num } from './glyphs.js';
+import { integralPath, integralPieces, GLYPH, STEM_X } from './integral.js';
 
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -125,48 +126,26 @@ function finish(b) {
 // ---------- the integral ----------
 let ig = null;
 function integralCount() {
-  return 5 + strokeCount('∞') + strokeCount('0') + sections.reduce((s, _, i) => s + 1 + strokeCount(String(i + 1).padStart(2, '0')), 0);
+  return integralPieces().length + 2 + strokeCount('∞') + strokeCount('0') + sections.reduce((s, _, i) => s + 1 + strokeCount(String(i + 1).padStart(2, '0')), 0);
 }
 function buildIntegral() {
   const host = $('#integral');
   const H = $('.col').offsetHeight;
   host.style.height = H + 'px';
   const m = mobile();
-  const P = m ? { xc: 32, A: 3, r: 16, wm: 3.4, wj: 1.6, wt: 1.2, ball: 3.4, top: 26, lu: 1.6 }
-              : { xc: 96, A: 9, r: 42, wm: 7, wj: 2.8, wt: 2, ball: 6.2, top: 36, lu: 2.6 };
-  const y0 = P.top + P.r, y1 = H - P.top - P.r;
-  const stemX = (y) => P.xc + P.A * Math.cos(Math.PI * clamp((y - y0) / (y1 - y0), 0, 1));
-  const C = [];
-  const cx1 = P.xc + P.A + P.r, cx2 = P.xc - P.A - P.r;
-  for (let i = 0; i <= 48; i++) { // top hook: tip → stem
-    const u = i / 48, th = (-35 + 215 * u) * D2R;
-    C.push([cx1 + P.r * Math.cos(th), y0 - P.r * Math.sin(th), P.wt + (P.wj - P.wt) * u]);
-  }
-  const n = Math.max(60, Math.ceil((y1 - y0) / 8));
-  for (let i = 1; i <= n; i++) { // stem: x = c + A cos(πs), width = wj + (wm - wj) sin(πs)
-    const s = i / n;
-    C.push([P.xc + P.A * Math.cos(Math.PI * s), y0 + (y1 - y0) * s, P.wj + (P.wm - P.wj) * Math.sin(Math.PI * s)]);
-  }
-  for (let i = 1; i <= 48; i++) { // bottom hook: stem → tip
-    const u = i / 48, th = -215 * u * D2R;
-    C.push([cx2 + P.r * Math.cos(th), y1 - P.r * Math.sin(th), P.wj + (P.wt - P.wj) * u]);
-  }
-  const left = [], right = [];
-  C.forEach((p, i) => {
-    const a = C[Math.max(0, i - 1)], b = C[Math.min(C.length - 1, i + 1)];
-    let nx = -(b[1] - a[1]), ny = b[0] - a[0];
-    const l = Math.hypot(nx, ny) || 1;
-    nx /= l; ny /= l;
-    left.push(`${(p[0] + nx * p[2] / 2).toFixed(1)} ${(p[1] + ny * p[2] / 2).toFixed(1)}`);
-    right.push(`${(p[0] - nx * p[2] / 2).toFixed(1)} ${(p[1] - ny * p[2] / 2).toFixed(1)}`);
-  });
-  const t1 = C[0], t2 = C[C.length - 1];
-  const shape = `<path d="M${left.join('L')}L${right.reverse().join('L')}Z"/>` +
-    `<circle cx="${t1[0].toFixed(1)}" cy="${t1[1].toFixed(1)}" r="${P.ball}"/><circle cx="${t2[0].toFixed(1)}" cy="${t2[1].toFixed(1)}" r="${P.ball}"/>`;
+  const P = m ? { xc: 30, scale: 0.028, top: 22, lu: 1.6 } : { xc: 92, scale: 0.075, top: 30, lu: 2.6 };
+  P.wm = 236 * P.scale; // stem width at the extender
+  const top = P.top, bottom = H - P.top;
+  const y0 = top + (GLYPH.yMax - GLYPH.cut) * P.scale, y1 = bottom - (GLYPH.cut - GLYPH.yMin) * P.scale; // extender
+  const stemX = () => P.xc;
+  const shape = `<path d="${integralPath({ top, bottom, scale: P.scale, xc: P.xc })}"/>`;
+  const right = P.xc + (GLYPH.xMax - STEM_X - 160) * P.scale; // right edge of the top terminal
+  P.limTop = [right + 10, top + 6 * P.lu + 4];
+  P.limBot = [P.xc + P.wm / 2 + 10, bottom - 2];
 
   // limits of integration, drawn with the formula font
-  const lims = `<path class="lim" d="${labelPath('∞', P.xc + P.A + 2 * P.r + 10, P.top + 6 * P.lu, P.lu)}"/>` +
-    `<path class="lim" d="${labelPath('0', P.xc - P.A + P.wm + 8, y1 + P.r + 2, P.lu)}"/>`;
+  const lims = `<path class="lim" d="${labelPath('∞', P.limTop[0], P.limTop[1], P.lu)}"/>` +
+    `<path class="lim" d="${labelPath('0', P.limBot[0], P.limBot[1], P.lu)}"/>`;
 
   // section ticks
   const mainTop = $('.col').getBoundingClientRect().top;
@@ -200,7 +179,7 @@ function buildIntegral() {
     </g>
     <g id="pen"><circle r="${m ? 12 : 22}" fill="url(#glow)"/><circle r="${m ? 1.6 : 2.4}" fill="#fff"/></g>
   </svg>`;
-  ig = { rect: host.querySelector('#rvr'), pen: host.querySelector('#pen'), stemX, y0, y1, H, P };
+  ig = { rect: host.querySelector('#rvr'), pen: host.querySelector('#pen'), stemX, y0, y1, H, P, top, bottom };
 }
 
 let reveal = 0;
@@ -216,15 +195,26 @@ function updateIntegral(dt) {
   ig.pen.style.opacity = reveal > ig.y1 + 4 ? 0 : 1;
 }
 
-// formulas of the integral itself, shown first in the panel (1 unit = 10px, y up)
+// formulas of the integral itself, shown first in the panel: the cmex10 glyph's quadratic Béziers
+// (font units), each expanded to (a + bt + ct², e + ft + gt²), plus the extender.
 function integralFormulas() {
-  const { P, y0, y1 } = ig, k = (v) => num(v / 10), t = '<i>t</i>', y = '<i>y</i>';
-  return [
-    `(${k(P.xc + P.A + P.r)} + ${k(P.r)} cos ${t}, −${k(y0)} + ${k(P.r)} sin ${t}) <span class="r">{${piFrac(-35)} ≤ ${t} ≤ π}</span>`,
-    `<i>x</i> = ${k(P.xc)} + ${k(P.A)} cos(π(−${y} − ${k(y0)}) / ${k(y1 - y0)}) <span class="r">{−${k(y1)} ≤ ${y} ≤ −${k(y0)}}</span>`,
-    `<i>w</i>(<i>s</i>) = ${num(P.wj)} + ${num(P.wm - P.wj)} sin(π<i>s</i>) <span class="r">{0 ≤ <i>s</i> ≤ 1}</span>`,
-    `(${k(P.xc - P.A - P.r)} + ${k(P.r)} cos ${t}, −${k(y1)} + ${k(P.r)} sin ${t}) <span class="r">{${piFrac(-215)} ≤ ${t} ≤ 0}</span>`,
-  ].map((html, i) => ({ html, c: COLORS[(i + 3) % COLORS.length] }));
+  const t = '<i>t</i>';
+  const term = (v, pow, first) => {
+    if (Math.abs(v) < 0.005) return '';
+    const sgn = v < 0 ? '−' : first ? '' : '+';
+    const mag = num(Math.abs(v)) + (pow ? (pow === 1 ? t : `${t}<sup>2</sup>`) : '');
+    return first ? `${sgn}${mag}` : ` ${sgn} ${mag}`;
+  };
+  const expr = (a, b, c) => { const s = term(a, 0, true) || ''; return (s + term(b, 1, !s) + term(c, 2, !s && !term(b, 1, true))) || '0'; };
+  const rows = integralPieces().map(([p0, c, p2]) => {
+    const q = c || [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2];
+    const co = (k) => [p0[k], 2 * (q[k] - p0[k]), p0[k] - 2 * q[k] + p2[k]];
+    return `(${expr(...co(0))}, ${expr(...co(1))}) <span class="r">{0 ≤ ${t} ≤ 1}</span>`;
+  });
+  const { P, y0, y1 } = ig, ext = Math.round((y1 - y0) / P.scale);
+  rows.push(`<i>x</i> = 948 <span class="r">{−2273 ≤ <i>y</i> ≤ −2273 + ${ext}}</span>`,
+    `<i>x</i> = 1184 <span class="r">{−2277 − ${ext} ≤ <i>y</i> ≤ −2277}</span>`);
+  return rows.map((html, i) => ({ html, c: COLORS[(i + 3) % COLORS.length], keep: true }));
 }
 
 // ---------- formula feed ----------
@@ -246,7 +236,8 @@ function feed(now) {
       queue.push({ html: s.html, c: s.c, n: ++plotted });
     }
   }
-  if (queue.length > 12) queue.splice(0, queue.length - 12);
+  const loose = queue.filter((q) => !q.keep);
+  if (loose.length > 12) loose.slice(0, loose.length - 12).forEach((q) => queue.splice(queue.indexOf(q), 1));
   if (queue.length && now - lastRow > 55) {
     const s = queue.shift();
     const r = document.createElement('div');
