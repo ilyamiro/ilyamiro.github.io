@@ -67,8 +67,17 @@ export function integralPath({ top, bottom, scale, xc, D = 900 }) {
   let h = -1, last = START, d = `M${pt(START, h)}`;
   for (const pc of PIECES) {
     if (pc === 'CUT') { h = -h; d += `L${pt(last, h)}`; continue; } // the straight extender
-    const [, c, e] = pc;
-    d += c ? `Q${pt(c, h)} ${pt(e, h)}` : `L${pt(e, h)}`;
+    // sample the original curve and bend each sample: bending only the control points
+    // breaks the smoothness where neighbouring pieces meet
+    const [s, c, e] = pc;
+    if (!c) d += `L${pt(e, h)}`;
+    else {
+      const n = Math.max(4, Math.ceil(Math.hypot(e[0] - s[0], e[1] - s[1]) * scale / 1.5));
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, u = 1 - t;
+        d += `L${pt([u * u * s[0] + 2 * u * t * c[0] + t * t * e[0], u * u * s[1] + 2 * u * t * c[1] + t * t * e[1]], h)}`;
+      }
+    }
     last = e;
   }
   return d + 'Z';

@@ -19,6 +19,14 @@ main { position: relative; z-index: 1; }
 #integral { position: absolute; left: 0; top: 0; width: var(--gut); pointer-events: none; }
 #integral svg { display: block; overflow: visible; }
 #integral a { pointer-events: auto; cursor: pointer; }
+/* worked integrals, sideways along the stem: tops of the letters face the integral */
+#calc { position: fixed; top: 50%; width: 66vh; height: 0; z-index: 1; pointer-events: none; transform: translateX(-50%) rotate(-90deg); }
+.calc-line { position: relative; display: flex; justify-content: center; align-items: baseline; gap: .32em; white-space: nowrap; font: 17px/1.6 KaTeX_Main, serif; color: rgba(236,231,221,.62); }
+.calc-line > span { display: inline-block; }
+.calc-line .ghost { position: absolute; }
+.calc-line i { font-family: KaTeX_Math, serif; }
+.calc-line sup, .calc-line sub { font-size: .68em; }
+.calc-line .lims { display: inline-flex; flex-direction: column; font-size: .62em; line-height: 1.05; vertical-align: .8em; margin-left: .12em; }
 #integral a:hover .tick { stroke: #f39c4a; }
 
 .col {
@@ -27,8 +35,9 @@ main { position: relative; z-index: 1; }
   padding: 22vh 0 14vh;
 }
 .hero { min-height: 0; }
-#about { padding-top: 11vh; }
+#about { padding-top: 22vh; }
 .who { display: flex; align-items: center; gap: clamp(1rem, 2.5vw, 1.8rem); }
+@media (max-width: 899px) { .calc-line { font-size: 12px; } }
 .who h1 { flex: 1; min-width: 0; margin: 0; }
 .avatar { width: clamp(64px, 9vw, 120px); height: auto; aspect-ratio: 1; border-radius: 50%; border: 1.5px solid rgba(236,231,221,.35); flex: none; }
 section { padding-top: 18vh; }
