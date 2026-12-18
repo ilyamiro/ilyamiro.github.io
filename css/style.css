@@ -7,13 +7,15 @@
   --panel-w: clamp(380px, 37vw, 600px);
   color-scheme: dark;
 }
+@font-face { font-family: KaTeX_Main; src: url(https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/fonts/KaTeX_Main-Regular.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: KaTeX_Math; font-style: italic; src: url(https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/fonts/KaTeX_Math-Italic.woff2) format('woff2'); font-display: swap; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: var(--bg); color: var(--ink); scroll-behavior: smooth; }
 body { font-family: 'STIX Two Text', Georgia, serif; overflow-x: hidden; min-height: 100vh; }
 ::selection { background: #4d9ae655; }
 
 main { position: relative; z-index: 1; }
-#field { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+#life { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; opacity: .085; }
 #integral { position: absolute; left: 0; top: 0; width: var(--gut); pointer-events: none; }
 #integral svg { display: block; overflow: visible; }
 #integral a { pointer-events: auto; cursor: pointer; }
@@ -43,6 +45,9 @@ section { padding-top: 18vh; }
 .shots.two img { aspect-ratio: 16 / 9; object-fit: cover; }
 .shots figcaption { grid-column: 1 / -1; font-size: 15px; color: var(--mute); }
 footer { padding-top: 22vh; }
+.others { margin-top: 4.4rem; }
+.others ul { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 1.7rem 2.2rem; margin-top: 1.2rem; }
+.others li .tb + .tb { margin-top: .25rem; }
 
 /* text blocks: drawn as SVG strokes, real text kept for screen readers */
 .tb { display: block; color: var(--ink); text-decoration: none; }
@@ -96,41 +101,37 @@ button.tb { background: none; border: 0; font: inherit; cursor: pointer; }
 .ph .cnt { margin-left: auto; font-variant-numeric: tabular-nums; }
 .ph b { color: var(--ink); font-weight: 400; }
 #graph { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 50vh; border-bottom: 1px solid var(--line); }
-.now { padding: 1rem 1.2rem 1.1rem; border-bottom: 1px solid var(--line); flex: none; }
-.now .what { display: flex; align-items: center; gap: .55rem; font-size: 13px; color: var(--mute); margin-bottom: .45rem; white-space: nowrap; overflow: hidden; }
-.now .sw { width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--mute)); flex: none; transition: background .3s; }
-.now .fx { font-size: 21px; line-height: 1.35; min-height: 1.35em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.now i { font-style: italic; }
-.now sup { font-size: .66em; }
-.now .r { color: var(--mute); margin-left: .35em; font-size: .85em; }
+.now { padding: 1.1rem 1.4rem 1.2rem; border-bottom: 1px solid var(--line); flex: none; }
+.now .what { font-size: 13px; color: var(--mute); margin-bottom: .4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.now .fx { font-size: 23px; line-height: 1.4; min-height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #fx-list {
   flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
-  padding: .4rem 0 .6rem;
-  -webkit-mask-image: linear-gradient(transparent, #000 45%); mask-image: linear-gradient(transparent, #000 45%);
+  padding: .6rem 0 .9rem;
+  -webkit-mask-image: linear-gradient(transparent, #000 55%); mask-image: linear-gradient(transparent, #000 55%);
 }
 .row {
-  display: flex; align-items: center; gap: .7rem; padding: .42rem 1rem; flex: none;
-  font-size: 15px; white-space: nowrap; border-top: 1px solid rgba(255, 255, 255, .035);
+  display: flex; align-items: baseline; gap: 1rem; padding: .28rem 1.4rem; flex: none;
+  font-size: 17px; white-space: nowrap; color: rgba(236, 231, 221, .55);
   animation: rowIn .45s cubic-bezier(.2, .7, .2, 1);
 }
-.row .n { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--mute); width: 2.6rem; text-align: right; flex: none; }
-.row .sw { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 30%, transparent); flex: none; }
-.row .fx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: rgba(236, 231, 221, .78); }
-.row:last-child .fx { color: var(--ink); }
-.row .g { flex: none; width: 1.4rem; text-align: center; font-size: 14px; color: var(--mute); }
-.row i { font-style: italic; }
-.row sup { font-size: .68em; }
-.row .r { color: var(--mute); margin-left: .35em; font-size: .92em; }
+.row:last-child { color: var(--ink); }
+.row .fx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row .g { flex: none; font-size: 14px; color: var(--mute); }
+/* formulas set in Computer Modern (KaTeX's fonts), like the integral */
+.now .fx, .row .fx { font-family: KaTeX_Main, 'STIX Two Text', serif; }
+.now i, .row i { font-family: KaTeX_Math, 'STIX Two Text', serif; font-style: italic; }
+.now sup, .row sup { font-size: .7em; line-height: 0; }
+.now .r, .row .r { color: var(--mute); margin-left: .5em; font-size: .86em; }
 @keyframes rowIn { from { opacity: 0; transform: translateY(10px); } }
 
 @media (max-width: 899px) {
-  .shots.two { grid-template-columns: 1fr; }
+  .shots.two, .others ul { grid-template-columns: 1fr; }
   :root { --gut: 74px; }
   .col { width: calc(100vw - var(--gut) - 22px); padding-bottom: 130px; }
   .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 92px; border-left: 0; border-top: 1px solid var(--line); }
   .ph, #graph, .now { display: none; }
   #fx-list { padding: .2rem 0; }
-  .row { font-size: 13px; padding: .32rem .7rem; }
+  .row { font-size: 14px; padding: .26rem .8rem; }
   .row .g { display: none; }
 }
 

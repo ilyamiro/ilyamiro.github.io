@@ -49,7 +49,7 @@ const strokeCount = (s) => layout(s, Infinity, 1, 1).strokes.length;
 // a drawing from art.js: each part is one "glyph"
 const artLayout = (a) => ({
   lines: 1, widths: [a.w], glyphCount: a.parts.length,
-  strokes: a.parts.flatMap((part, gi) => part.prims.map((prim) => ({ prim, gi }))),
+  strokes: a.parts.flatMap((part, gi) => part.prims.map((prim) => ({ prim, gi, faint: part.faint }))),
 });
 const artOf = (el) => ART[el.dataset.art];
 
@@ -86,7 +86,7 @@ function build(b) {
   const lo = art ? artLayout(art) : layout(b.text, oneLine ? Infinity : (avail - pad) / unit, S.ls, S.lh);
   let wMax = Math.max(...lo.widths);
   if (btn) { // the outline is drawn first, then the label inside it
-    lo.strokes = [...pill(wMax).map((prim) => ({ prim, gi: 0 })), ...lo.strokes.map((s) => ({ prim: shift(s.prim, PILL_R + PILL_X, 0), gi: s.gi + 1 }))];
+    lo.strokes = [...pill(wMax).map((prim) => ({ prim, gi: 0 })), ...lo.strokes.map((s) => ({ ...s, prim: shift(s.prim, PILL_R + PILL_X, 0), gi: s.gi + 1 }))];
     lo.glyphCount++;
     wMax += 2 * (PILL_R + PILL_X);
   }
@@ -108,13 +108,13 @@ function build(b) {
       d = `M${cx + r} ${cy}A${r} ${r} 0 1 0 ${cx - r} ${cy}A${r} ${r} 0 1 0 ${cx + r} ${cy}`;
       w = rd;
     } else d = pts.map(([x, y], q) => `${q ? 'L' : 'M'}${X(x)} ${Y(y)}`).join('');
-    paths += `<path d="${d}" pathLength="1" stroke-width="${w}" style="--c:${c}"/>`;
+    paths += `<path d="${d}" pathLength="1" stroke-width="${w}"${s.faint ? ' stroke-opacity=".4"' : ''} style="--c:${c}"/>`;
     return { pts, cum, len: Math.max(len, 0.5), gi: s.gi, ch: s.ch, c, bb: [x0, y0, x1, y1], html: tex(s.prim) };
   });
   const filled = art ? art.parts.filter((p) => p.fill) : [];
   if (filled.length) { // the region the outlines enclose, filled once they are drawn
     const P = (x, y) => `${X(x)} ${Y(y)}`;
-    paths = `<path class="fill" d="${filled.map((p) => outline(p.prims, P)).join('')}" fill-rule="evenodd"/>` + paths;
+    paths = `<path class="fill" d="${filled.map((p) => outline(p.prims, P, unit)).join('')}" fill-rule="evenodd"/>` + paths;
   }
   if (b.el.tagName === 'A' && !btn) paths += `<path class="ul" d="M${X(0)} ${Y(-2.2)}L${X(wMax)} ${Y(-2.2)}" pathLength="1" stroke-width="${S.sw}"/>`;
 
@@ -249,13 +249,14 @@ function integralFormulas() {
 
 // ---------- formula feed ----------
 const list = $('#fx-list'), countEl = $('#fx-count');
-const nowFx = $('#now-fx'), nowWhat = $('#now-what'), nowSw = $('#now-sw');
+const nowFx = $('#now-fx'), nowWhat = $('#now-what');
 const ART_NAME = { serpantinum: 'the Serpantinum logo', ski: 'the Ski logo', tesseract: 'a tesseract and a pawn' };
 const short = (t) => (t.length > 26 ? t.slice(0, 25).trimEnd() + '…' : t);
 function describe(b, s) {
   if (b.el.dataset.art) return ART_NAME[b.el.dataset.art];
   if (!s.ch) return `the outline of “${short(b.text)}”`;
-  return `${s.ch.toLowerCase() === s.ch.toUpperCase() ? '' : 'letter '}${s.ch} in “${short(b.text)}”`;
+  const letter = s.ch.toLowerCase() !== s.ch.toUpperCase();
+  return `${letter ? 'letter ' + s.ch : /\d/.test(s.ch) ? 'digit ' + s.ch : '‘' + s.ch + '’'} in “${short(b.text)}”`;
 }
 const queue = [];
 let plotted = 0, lastRow = 0, focus = null;
@@ -280,10 +281,10 @@ function feed(now) {
     const s = queue.shift();
     const r = document.createElement('div');
     r.className = 'row';
-    r.innerHTML = `<span class="n">${s.n ?? ++plotted}</span><span class="sw" style="--c:${s.c}"></span><span class="fx">${s.html}</span><span class="g">${s.g || ''}</span>`;
+    if (s.n == null) ++plotted;
+    r.innerHTML = `<span class="fx">${s.html}</span><span class="g">${s.g || ''}</span>`;
     nowFx.innerHTML = s.html;
     nowWhat.textContent = s.what;
-    nowSw.style.setProperty('--c', s.c);
     list.append(r);
     while (list.children.length > 34) list.firstElementChild.remove();
     countEl.textContent = plotted;
@@ -436,50 +437,81 @@ function wave(now) {
   }
 }
 
-// ---------- background: the slope field of dy/dx = f(x, y), and a few of its solution curves ----------
-// f(x, y) = sin(x − τ)·cos(0.7y) + 0.35 sin(0.5x + y), where τ follows the scroll.
-const fc = $('#field'), fx = fc.getContext('2d');
-let FW = 0, FH = 0, fdpr = 1, lastTau = null;
-const slope = (x, y, tau) => Math.sin(x - tau) * Math.cos(0.7 * y) + 0.35 * Math.sin(0.5 * x + y);
-function sizeField() {
-  fdpr = Math.min(2, devicePixelRatio || 1);
-  FW = innerWidth; FH = innerHeight;
-  fc.width = Math.round(FW * fdpr); fc.height = Math.round(FH * fdpr);
-  lastTau = null;
+// ---------- background: Conway's Game of Life ----------
+// One byte per cell on a torus; the board is run for a few hundred generations before it is
+// first shown, so the page opens on a life already in progress. Each generation is written into
+// an image one pixel per cell, scaled up without smoothing, and cut into squares by a cached grid.
+// Dead cells fade out over a few generations. Quiet boards get a small random patch now and then.
+const lc = $('#life'), lx = lc.getContext('2d');
+const CELL = 10, GEN_MS = 140, FADE = 0.55;
+const lifeBuf = document.createElement('canvas'), lbx = lifeBuf.getContext('2d');
+const gaps = document.createElement('canvas');
+let CW = 0, CH = 0, cur, nxt, heat, img, xl, xr, lastGen = 0;
+
+function soup(x0, y0, w, h, p) {
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++)
+    cur[((y + CH) % CH) * CW + ((x + CW) % CW)] = Math.random() < p ? 1 : 0;
 }
-function field(now) {
-  const tau = scrollY / 700 + (REDUCE ? 0 : now / 40000);
-  if (lastTau !== null && Math.abs(tau - lastTau) < 0.0015) return;
-  lastTau = tau;
-  const U = 90, step = mobile() ? 30 : 34; // px per unit, spacing of the field marks
-  fx.setTransform(fdpr, 0, 0, fdpr, 0, 0);
-  fx.clearRect(0, 0, FW, FH);
-  fx.lineCap = 'round';
-  fx.strokeStyle = 'rgba(236,231,221,.075)';
-  fx.lineWidth = 1;
-  fx.beginPath();
-  for (let py = step / 2; py < FH; py += step) for (let px = step / 2; px < FW; px += step) {
-    const m = slope(px / U, -py / U, tau), k = 5.5 / Math.hypot(1, m);
-    fx.moveTo(px - k, py + m * k); fx.lineTo(px + k, py - m * k);
-  }
-  fx.stroke();
-  // solution curves y(x) through a few starting heights, by RK4
-  fx.lineWidth = 1.2;
-  const h = 4 / U;
-  [0.16, 0.38, 0.62, 0.86].forEach((v, i) => {
-    let x = 0, y = -(FH * v) / U;
-    fx.strokeStyle = COLORS[i % COLORS.length];
-    fx.globalAlpha = 0.16;
-    fx.beginPath(); fx.moveTo(0, -y * U);
-    while (x * U < FW) {
-      const k1 = slope(x, y, tau), k2 = slope(x + h / 2, y + (h / 2) * k1, tau);
-      const k3 = slope(x + h / 2, y + (h / 2) * k2, tau), k4 = slope(x + h, y + h * k3, tau);
-      y += (h / 6) * (k1 + 2 * k2 + 2 * k3 + k4); x += h;
-      fx.lineTo(x * U, -y * U);
+function lifeStep() {
+  let changed = 0;
+  for (let y = 0; y < CH; y++) {
+    const up = ((y + CH - 1) % CH) * CW, me = y * CW, dn = ((y + 1) % CH) * CW;
+    for (let x = 0; x < CW; x++) {
+      const l = xl[x], r = xr[x];
+      const n = cur[up + l] + cur[up + x] + cur[up + r] + cur[me + l] + cur[me + r] + cur[dn + l] + cur[dn + x] + cur[dn + r];
+      const i = me + x, v = n === 3 || (n === 2 && cur[i]) ? 1 : 0;
+      nxt[i] = v;
+      changed += v ^ cur[i];
     }
-    fx.stroke();
-  });
-  fx.globalAlpha = 1;
+  }
+  [cur, nxt] = [nxt, cur];
+  return changed;
+}
+function sizeLife() {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const w = Math.ceil(innerWidth / CELL), h = Math.ceil(innerHeight / CELL);
+  lc.width = Math.round(innerWidth * dpr); lc.height = Math.round(innerHeight * dpr);
+  lx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (w !== CW || h !== CH) { // new board, pre-run so it starts mid-life
+    CW = w; CH = h;
+    cur = new Uint8Array(CW * CH); nxt = new Uint8Array(CW * CH); heat = new Uint8Array(CW * CH);
+    xl = new Int32Array(CW); xr = new Int32Array(CW);
+    for (let x = 0; x < CW; x++) { xl[x] = (x + CW - 1) % CW; xr[x] = (x + 1) % CW; }
+    soup(0, 0, CW, CH, 0.32);
+    for (let g = 0; g < 320; g++) lifeStep();
+    for (let i = 0; i < cur.length; i++) heat[i] = cur[i] * 255;
+    lifeBuf.width = CW; lifeBuf.height = CH;
+    img = lbx.createImageData(CW, CH);
+    for (let i = 0; i < CW * CH; i++) { img.data[i * 4] = 236; img.data[i * 4 + 1] = 231; img.data[i * 4 + 2] = 221; }
+  }
+  gaps.width = lc.width; gaps.height = lc.height; // lines between cells, cut out of the scaled image
+  const gx2 = gaps.getContext('2d');
+  gx2.setTransform(dpr, 0, 0, dpr, 0, 0);
+  gx2.fillStyle = '#000';
+  for (let x = 0; x <= CW; x++) gx2.fillRect(x * CELL - 1, 0, 2, CH * CELL);
+  for (let y = 0; y <= CH; y++) gx2.fillRect(0, y * CELL - 1, CW * CELL, 2);
+  paintLife();
+}
+function paintLife() {
+  const d = img.data;
+  for (let i = 0, n = cur.length; i < n; i++) d[i * 4 + 3] = heat[i];
+  lbx.putImageData(img, 0, 0);
+  lx.globalCompositeOperation = 'copy';
+  lx.imageSmoothingEnabled = false;
+  lx.drawImage(lifeBuf, 0, 0, CW * CELL, CH * CELL);
+  lx.globalCompositeOperation = 'destination-out';
+  lx.setTransform(1, 0, 0, 1, 0, 0);
+  lx.drawImage(gaps, 0, 0);
+  const dpr = lc.width / innerWidth;
+  lx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  lx.globalCompositeOperation = 'source-over';
+}
+function life(now) {
+  if (REDUCE || document.hidden || now - lastGen < GEN_MS) return;
+  lastGen = now;
+  if (lifeStep() < CW * CH * 0.002) soup(Math.floor(Math.random() * CW), Math.floor(Math.random() * CH), 14, 10, 0.4);
+  for (let i = 0, n = cur.length; i < n; i++) heat[i] = cur[i] ? 255 : heat[i] * FADE;
+  paintLife();
 }
 
 // ---------- boot ----------
@@ -502,7 +534,7 @@ function buildAll() {
   blocks.forEach(build);
   buildIntegral();
   sizeGraph();
-  sizeField();
+  sizeLife();
 }
 
 countFooter();
@@ -543,7 +575,7 @@ function frame(now) {
   feed(now);
   if (!mobile()) graph(now, dt);
   wave(now);
-  field(now);
+  life(now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

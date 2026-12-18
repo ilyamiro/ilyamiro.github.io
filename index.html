@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <canvas id="field" aria-hidden="true"></canvas>
+  <canvas id="life" aria-hidden="true"></canvas>
   <main id="main">
     <div id="integral" aria-hidden="true"></div>
 
@@ -61,7 +61,7 @@
             <div class="tb logo" data-size="logo" data-art="ski" aria-hidden="true"></div>
             <h3 class="tb" data-size="h3">Ski</h3>
           </div>
-          <p class="tb">A file manager in Rust, with plugins for Git, checksums, tags and duplicate files. Packaged for Debian, Fedora, Nix and Docker, and the default file manager in Serpantinum.</p>
+          <p class="tb">A file manager in Rust.</p>
           <figure class="shots">
             <a href="img/ski.webp" target="_blank"><img src="img/ski.webp" width="1080" height="720" loading="lazy" alt="Ski showing a Pictures folder, split diagonally between a light ice-blue theme and a dark navy one"></a>
           </figure>
@@ -81,16 +81,55 @@
         </article>
         <article class="proj">
           <h3 class="tb" data-size="h3">FT9366 fingerprint</h3>
-          <p class="tb">An open-source Linux driver for a laptop fingerprint reader that had none. Matching runs locally, so prints never leave the laptop, and it works with fprintd for login and sudo. Packaged for NixOS.</p>
+          <p class="tb">A Linux driver I wrote for my own laptop’s fingerprint reader. Its matcher is tuned to my fingers, so it only really works for me.</p>
           <p class="tb dim" data-size="small">C · Nix</p>
           <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/ft9366-fingerprint">Source →</a></div>
         </article>
-        <article class="proj">
-          <h3 class="tb" data-size="h3">Stewart</h3>
-          <p class="tb">A desktop voice assistant, with an Android app that talks to it directly over Tailscale and its own offline speech package, voicesynth.</p>
-          <p class="tb dim" data-size="small">Python · Kotlin · 24 stars</p>
-          <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/stewart">Source →</a></div>
-        </article>
+        <div class="others">
+          <h3 class="tb" data-size="h3">Other projects</h3>
+          <ul>
+          <li>
+            <a class="tb link" data-size="body" href="https://github.com/ilyamiro/stewart">Stewart</a>
+            <p class="tb dim" data-size="small">A desktop voice assistant with an Android app.</p>
+            <p class="tb dim" data-size="small">Python · 24 stars</p>
+          </li>
+          <li>
+            <a class="tb link" data-size="body" href="https://github.com/ilyamiro/imperative-dots">imperative-dots</a>
+            <p class="tb dim" data-size="small">My Hyprland setup with an install script, for those not on NixOS.</p>
+            <p class="tb dim" data-size="small">QML · 229 stars</p>
+          </li>
+          <li>
+            <a class="tb link" data-size="body" href="https://github.com/ilyamiro/shell-wallpapers">shell-wallpapers</a>
+            <p class="tb dim" data-size="small">The wallpapers I use, collected for anyone.</p>
+            <p class="tb dim" data-size="small">221 stars</p>
+          </li>
+          <li>
+            <a class="tb link" data-size="body" href="https://github.com/ilyamiro/hypr-comp">hypr-comp</a>
+            <p class="tb dim" data-size="small">My entry for the fifth Hyprland ricing competition.</p>
+            <p class="tb dim" data-size="small">QML · 61 stars</p>
+          </li>
+          <li>
+            <a class="tb link" data-size="body" href="https://github.com/ilyamiro/voicesynth">voicesynth</a>
+            <p class="tb dim" data-size="small">A pip package for realistic offline voice synthesis.</p>
+            <p class="tb dim" data-size="small">Python</p>
+          </li>
+          <li>
+            <a class="tb link" data-size="body" href="https://github.com/ilyamiro/serpantinum-gamma">serpantinum-gamma</a>
+            <p class="tb dim" data-size="small">Gamma and display control for Serpantinum.</p>
+            <p class="tb dim" data-size="small">Rust</p>
+          </li>
+          <li>
+            <a class="tb link" data-size="body" href="https://github.com/ilyamiro/serpantinum-audio">serpantinum-audio</a>
+            <p class="tb dim" data-size="small">The audio daemon behind Serpantinum.</p>
+            <p class="tb dim" data-size="small">C++</p>
+          </li>
+          <li>
+            <a class="tb link" data-size="body" href="https://github.com/ilyamiro/better-display">better-display</a>
+            <p class="tb dim" data-size="small">A redesigned display settings panel for Omarchy.</p>
+            <p class="tb dim" data-size="small">QML</p>
+          </li>
+          </ul>
+        </div>
       </section>
 
       <section id="contact">
@@ -116,7 +155,7 @@
   <aside class="panel" aria-hidden="true">
     <div class="ph">plotting<span class="cnt"><b id="fx-count">0</b> expressions</span></div>
     <canvas id="graph"></canvas>
-    <div class="now"><div class="what"><span class="sw" id="now-sw"></span><span id="now-what">the integral sign</span></div><div class="fx" id="now-fx"></div></div>
+    <div class="now"><div class="what" id="now-what">the integral sign</div><div class="fx" id="now-fx"></div></div>
     <div id="fx-list"></div>
   </aside>
 
