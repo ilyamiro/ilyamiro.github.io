@@ -12,8 +12,6 @@ html { background: var(--bg); color: var(--ink); scroll-behavior: smooth; }
 body { font-family: 'STIX Two Text', Georgia, serif; overflow-x: hidden; min-height: 100vh; }
 ::selection { background: #4d9ae655; }
 
-#grid { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
-
 main { position: relative; }
 #integral { position: absolute; left: 0; top: 0; width: var(--gut); pointer-events: none; }
 #integral svg { display: block; overflow: visible; }
@@ -61,21 +59,17 @@ a.tb:focus-visible { outline: none; }
 
 /* the plotting panel */
 .panel {
-  position: fixed; top: 22px; right: 22px; bottom: 22px; width: var(--panel-w);
+  position: fixed; top: 0; right: 0; bottom: 0; width: var(--panel-w);
   display: flex; flex-direction: column;
-  background: rgba(14, 16, 21, .78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+  background: var(--bg); border-left: 1px solid var(--line); overflow: hidden;
 }
 .ph {
-  display: flex; align-items: center; gap: .55rem; padding: .8rem 1rem;
-  font: 11px/1 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--mute);
+  display: flex; align-items: baseline; padding: .9rem 1rem;
+  font-size: 14px; line-height: 1; color: var(--mute);
   border-bottom: 1px solid var(--line);
 }
-.ph .cnt { margin-left: auto; text-transform: none; letter-spacing: 0; }
+.ph .cnt { margin-left: auto; font-variant-numeric: tabular-nums; }
 .ph b { color: var(--ink); font-weight: 400; }
-.live { width: 7px; height: 7px; border-radius: 50%; background: #5cbd6c; box-shadow: 0 0 10px #5cbd6c; animation: pulse 1.6s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: .35; } }
 #graph { display: block; width: 100%; aspect-ratio: 5 / 4; max-height: 48vh; border-bottom: 1px solid var(--line); }
 #fx-list {
   flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
@@ -87,19 +81,18 @@ a.tb:focus-visible { outline: none; }
   font-size: 15px; white-space: nowrap; border-top: 1px solid rgba(255, 255, 255, .035);
   animation: rowIn .45s cubic-bezier(.2, .7, .2, 1);
 }
-.row .n { font: 10px 'JetBrains Mono', monospace; color: var(--mute); width: 2.6rem; text-align: right; flex: none; }
+.row .n { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--mute); width: 2.6rem; text-align: right; flex: none; }
 .row .sw { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 30%, transparent); flex: none; }
 .row .fx { overflow: hidden; text-overflow: ellipsis; }
 .row i { font-style: italic; }
 .row sup { font-size: .68em; }
 .row .r { color: var(--mute); margin-left: .35em; font-size: .92em; }
-.row:last-child { background: linear-gradient(90deg, rgba(255, 255, 255, .045), transparent); }
 @keyframes rowIn { from { opacity: 0; transform: translateY(10px); } }
 
 @media (max-width: 899px) {
   :root { --gut: 74px; }
   .col { width: calc(100vw - var(--gut) - 22px); padding-bottom: 130px; }
-  .panel { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; height: 92px; border-radius: 12px; }
+  .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 92px; border-left: 0; border-top: 1px solid var(--line); }
   .ph, #graph { display: none; }
   #fx-list { padding: .2rem 0; }
   .row { font-size: 13px; padding: .32rem .7rem; }
@@ -107,5 +100,5 @@ a.tb:focus-visible { outline: none; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .row, .live { animation: none; }
+  .row { animation: none; }
 }

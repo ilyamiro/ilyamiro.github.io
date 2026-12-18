@@ -157,29 +157,23 @@ function buildIntegral() {
     const x = stemX(y) + P.wm / 2 + (m ? 5 : 9);
     const len = m ? 9 : 16;
     ticks += `<a href="#${sec.id}" aria-label="${sec.id}"><rect x="${x - 4}" y="${y - 14}" width="${len + 40}" height="28" fill="transparent" stroke="none"/>` +
-      `<path class="tick" d="M${x.toFixed(1)} ${y.toFixed(1)}L${(x + len).toFixed(1)} ${y.toFixed(1)}"/>` +
-      (m ? '' : `<path class="tick" d="${labelPath(String(i + 1).padStart(2, '0'), x + len + 7, y + 4.5, 1.15)}"/>`) + `</a>`;
+      `<path class="tick" d="M${x.toFixed(1)} ${y.toFixed(1)}L${(x + len).toFixed(1)} ${y.toFixed(1)}"/></a>`;
   });
 
   const W = 260;
   host.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
     <defs>
       <clipPath id="rv"><rect id="rvr" x="-40" y="-40" width="${W + 80}" height="0"/></clipPath>
-      <linearGradient id="ig" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}">
-        <stop offset="0" stop-color="#f1ebdf"/><stop offset=".5" stop-color="#dfe5f2"/><stop offset="1" stop-color="#f0e1d3"/>
-      </linearGradient>
-      <radialGradient id="glow"><stop offset="0" stop-color="#f39c4a" stop-opacity=".9"/><stop offset=".35" stop-color="#f39c4a" stop-opacity=".25"/><stop offset="1" stop-color="#f39c4a" stop-opacity="0"/></radialGradient>
     </defs>
     <g fill="#fff" opacity=".05">${shape}</g>
     <g opacity=".12" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round">${lims}${ticks.replace(/<a[^>]*>|<\/a>|<rect[^>]*\/>/g, '')}</g>
     <g clip-path="url(#rv)">
-      <g fill="url(#ig)">${shape}</g>
+      <g fill="#ece7dd">${shape}</g>
       <g fill="none" stroke="#ece7dd" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${lims}</g>
       <g fill="none" stroke="#ece7dd" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" style="--x:0">${ticks}</g>
     </g>
-    <g id="pen"><circle r="${m ? 12 : 22}" fill="url(#glow)"/><circle r="${m ? 1.6 : 2.4}" fill="#fff"/></g>
   </svg>`;
-  ig = { rect: host.querySelector('#rvr'), pen: host.querySelector('#pen'), stemX, y0, y1, H, P, top, bottom };
+  ig = { rect: host.querySelector('#rvr'), y0, y1, H, P };
 }
 
 let reveal = 0;
@@ -190,9 +184,6 @@ function updateIntegral(dt) {
   const target = Math.min(ig.H + 80, scrollY + vh * (0.72 + 0.28 * prog ** 3) + prog ** 6 * 80);
   reveal = REDUCE ? target : reveal + (target - reveal) * (1 - Math.exp(-dt / 1000 * 3.2));
   ig.rect.setAttribute('height', (reveal + 40).toFixed(1));
-  const y = clamp(reveal, ig.y0, ig.y1);
-  ig.pen.setAttribute('transform', `translate(${ig.stemX(y).toFixed(1)} ${y.toFixed(1)})`);
-  ig.pen.style.opacity = reveal > ig.y1 + 4 ? 0 : 1;
 }
 
 // formulas of the integral itself, shown first in the panel: the cmex10 glyph's quadratic Béziers
@@ -350,34 +341,13 @@ function graph(now, dt) {
   }
   if (pen) {
     const px = X(pen[0]), py = Y(pen[1]);
-    const g = gx.createRadialGradient(px, py, 0, px, py, 16);
-    g.addColorStop(0, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    gx.fillStyle = g; gx.beginPath(); gx.arc(px, py, 16, 0, Math.PI * 2); gx.fill();
-    gx.fillStyle = '#fff'; gx.beginPath(); gx.arc(px, py, 3.2, 0, Math.PI * 2); gx.fill();
+    gx.fillStyle = '#ece7dd'; gx.beginPath(); gx.arc(px, py, 2.6, 0, Math.PI * 2); gx.fill();
     gx.strokeStyle = 'rgba(236,231,221,.75)';
     canvasLabel(`(${fmt(pen[0])}, ${fmt(pen[1])})`, px + 10, py - 9, 1.05);
   }
 }
 
-// ---------- background grid & hero wave ----------
-const bg = $('#grid'), bx = bg.getContext('2d');
-function drawGrid() {
-  const w = innerWidth, h = innerHeight, d = Math.min(2, devicePixelRatio || 1);
-  if (bg.width !== Math.round(w * d) || bg.height !== Math.round(h * d)) { bg.width = Math.round(w * d); bg.height = Math.round(h * d); }
-  bx.setTransform(d, 0, 0, d, 0, 0);
-  bx.clearRect(0, 0, w, h);
-  const step = 28, o = scrollY * 0.3;
-  bx.lineWidth = 1;
-  for (let i = 0, x = 0.5; x < w; x += step, i++) {
-    bx.strokeStyle = i % 5 ? 'rgba(255,255,255,.018)' : 'rgba(255,255,255,.038)';
-    bx.beginPath(); bx.moveTo(x, 0); bx.lineTo(x, h); bx.stroke();
-  }
-  for (let i = Math.floor(o / step), y = -(o % step) + 0.5; y < h; y += step, i++) {
-    bx.strokeStyle = i % 5 ? 'rgba(255,255,255,.018)' : 'rgba(255,255,255,.038)';
-    bx.beginPath(); bx.moveTo(0, y); bx.lineTo(w, y); bx.stroke();
-  }
-}
-
+// ---------- hero wave ----------
 const wc = $('#wave'), wx = wc.getContext('2d');
 let waveOn = true;
 new IntersectionObserver(([e]) => (waveOn = e.isIntersecting)).observe(wc);
@@ -388,14 +358,14 @@ function wave(now) {
   wx.setTransform(d, 0, 0, d, 0, 0);
   wx.clearRect(0, 0, w, h);
   const t = REDUCE ? 0 : now / 1000;
-  const curves = [[0, 'rgba(77,154,230,.45)', 1, 0.9], [1, 'rgba(229,98,92,.35)', 0.7, 1.4], [2, '#ece7dd', 1, 1]];
+  const curves = [[0, '#ece7dd', 1, 1]];
   for (const [ph, col, amp, sp] of curves) {
     wx.strokeStyle = col;
-    wx.lineWidth = ph === 2 ? 1.6 : 1.1;
+    wx.lineWidth = 1.4;
     wx.beginPath();
     for (let i = 0; i <= 240; i++) {
       const x = -10 + (20 * i) / 240;
-      const y = amp * Math.sin(x * sp - t * 1.6 + ph * 2.1) * Math.exp(-(x * x) / 16);
+      const y = amp * Math.sin(x * sp - t * 1.6 + ph) * Math.exp(-(x * x) / 16);
       const px = (i / 240) * w, py = h / 2 - y * h * 0.4;
       i ? wx.lineTo(px, py) : wx.moveTo(px, py);
     }
@@ -423,7 +393,6 @@ function buildAll() {
   blocks.forEach(build);
   buildIntegral();
   sizeGraph();
-  drawGrid();
 }
 
 countFooter();
@@ -449,7 +418,6 @@ blocks.forEach((b) => {
 
 let rt;
 addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(buildAll, 160); });
-addEventListener('scroll', drawGrid, { passive: true });
 
 let last = performance.now();
 function frame(now) {
