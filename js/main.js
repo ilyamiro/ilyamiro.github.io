@@ -1,4 +1,4 @@
-import { GLYPHS, layout, sample, tex, num } from './glyphs.js';
+import { GLYPHS, layout, sample, tex, num, shift } from './glyphs.js';
 import { integralPath, integralPieces, GLYPH, STEM_X } from './integral.js';
 
 const $ = (s) => document.querySelector(s);
@@ -15,6 +15,7 @@ const SIZES = {
   h:     { unit: 5,    mob: .8,  sw: 1.9,  ls: 1.9, lh: 15, total: 800,  s0: 60, s1: 140, base: 90, per: 16, camW: 44 },
   h3:    { unit: 3.1,  mob: .9,  sw: 1.6,  ls: 1.8, lh: 15, total: 800,  s0: 40, s1: 110, base: 70, per: 12, camW: 38 },
   body:  { unit: 2.2,  mob: .95, sw: 1.35, ls: 1.7, lh: 16, total: 3400, s0: 9,  s1: 60,  base: 60, per: 8,  camW: 34 },
+  btn:   { unit: 2.1,  mob: 1,   sw: 1.25, ls: 1.7, lh: 16, total: 900,  s0: 30, s1: 80,  base: 60, per: 7,  camW: 44 },
   small: { unit: 1.75, mob: 1,   sw: 1.15, ls: 1.7, lh: 16, total: 1700, s0: 12, s1: 60,  base: 50, per: 7,  camW: 34 },
 };
 
@@ -42,6 +43,18 @@ function labelPath(str, x, y, u) {
 }
 const strokeCount = (s) => layout(s, Infinity, 1, 1).strokes.length;
 
+// a button outline around a label of width w: a stadium (two lines, two half circles), r = its radius
+const PILL_R = 7.4, PILL_K = 3.2, PILL_X = 2.2; // PILL_X: extra room either side of the label
+function pill(w) {
+  const r = PILL_R, k = PILL_K, a = r, b = r + w + 2 * PILL_X;
+  return [
+    { k: 'A', cx: a, cy: k, rx: r, ry: r, a0: 90, a1: 270 },
+    { k: 'L', x1: a, y1: k - r, x2: b, y2: k - r },
+    { k: 'A', cx: b, cy: k, rx: r, ry: r, a0: -90, a1: 90 },
+    { k: 'L', x1: b, y1: k + r, x2: a, y2: k + r },
+  ];
+}
+
 // ---------- text blocks ----------
 const blocks = [...document.querySelectorAll('.tb')].map((el, i) => ({
   el, i, text: el.textContent.replace(/\s+/g, ' ').trim(), size: el.dataset.size || 'body', state: 'idle',
@@ -54,8 +67,14 @@ function build(b) {
   let unit = S.unit * (mobile() ? S.mob : 1);
   if (S.fit) unit = Math.min(unit, (avail - 8) / (layout(b.text, Infinity, S.ls, S.lh).widths[0] + 2));
   const pad = 2 * unit;
-  const lo = layout(b.text, (avail - pad) / unit, S.ls, S.lh);
-  const wMax = Math.max(...lo.widths);
+  const btn = b.el.classList.contains('btn');
+  const lo = layout(b.text, btn ? Infinity : (avail - pad) / unit, S.ls, S.lh);
+  let wMax = Math.max(...lo.widths);
+  if (btn) { // the outline is drawn first, then the label inside it
+    lo.strokes = [...pill(wMax).map((prim) => ({ prim, gi: 0 })), ...lo.strokes.map((s) => ({ prim: shift(s.prim, PILL_R + PILL_X, 0), gi: s.gi + 1 }))];
+    lo.glyphCount++;
+    wMax += 2 * (PILL_R + PILL_X);
+  }
   const W = Math.ceil(wMax * unit + pad * 2), H = Math.ceil((ASC + (lo.lines - 1) * S.lh + DESC) * unit);
   const X = (x) => (pad + x * unit).toFixed(1), Y = (y) => ((ASC - y) * unit).toFixed(1);
 
@@ -77,7 +96,7 @@ function build(b) {
     paths += `<path d="${d}" pathLength="1" stroke-width="${w}" style="--c:${c}"/>`;
     return { pts, cum, len: Math.max(len, 0.5), gi: s.gi, c, bb: [x0, y0, x1, y1], html: tex(s.prim) };
   });
-  if (b.el.tagName === 'A') paths += `<path class="ul" d="M${X(0)} ${Y(-2.2)}L${X(wMax)} ${Y(-2.2)}" pathLength="1" stroke-width="${S.sw}"/>`;
+  if (b.el.tagName === 'A' && !btn) paths += `<path class="ul" d="M${X(0)} ${Y(-2.2)}L${X(wMax)} ${Y(-2.2)}" pathLength="1" stroke-width="${S.sw}"/>`;
 
   const ml = b.el.classList.contains('right') ? `margin-right:${-pad}px` : `margin-left:${-pad}px`;
   const sr = document.createElement('span');
@@ -87,7 +106,7 @@ function build(b) {
   b.el.insertAdjacentHTML('beforeend', `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="${ml}">${paths}</svg>`);
   b.paths = [...b.el.querySelectorAll('svg path:not(.ul)')];
   b.glyphs = lo.glyphCount;
-  const bot = -(lo.lines - 1) * S.lh - 3.5;
+  const bot = btn ? PILL_K - PILL_R : -(lo.lines - 1) * S.lh - 3.5;
   b.bbox = { x: 0, y: bot, w: wMax, h: 8 - bot };
 }
 
@@ -126,7 +145,7 @@ function finish(b) {
 // ---------- the integral ----------
 let ig = null;
 function integralCount() {
-  return integralPieces().length + 2 + strokeCount('∞') + strokeCount('0') + sections.reduce((s, _, i) => s + 1 + strokeCount(String(i + 1).padStart(2, '0')), 0);
+  return integralPieces().length + 2 + strokeCount('∞') + strokeCount('0') + sections.length;
 }
 function buildIntegral() {
   const host = $('#integral');
@@ -378,7 +397,7 @@ function countFooter() {
   const cb = blocks.find((b) => b.el.hasAttribute('data-count'));
   if (!cb) return;
   const tpl = cb.text;
-  const base = blocks.filter((b) => b !== cb).reduce((s, b) => s + strokeCount(b.text), 0) + integralCount();
+  const base = blocks.filter((b) => b !== cb).reduce((s, b) => s + strokeCount(b.text) + (b.el.classList.contains('btn') ? 4 : 0), 0) + integralCount();
   let n = base;
   for (let i = 0; i < 8; i++) {
     const nn = base + strokeCount(tpl.replace('{n}', n));
@@ -408,7 +427,12 @@ const io = new IntersectionObserver((entries) => {
 }, { rootMargin: '0px 0px -12% 0px' });
 blocks.forEach((b) => {
   io.observe(b.el);
-  if (b.el.tagName !== 'A') b.el.addEventListener('click', () => {
+  if (b.el.dataset.copy) b.el.addEventListener('click', () => {
+    navigator.clipboard?.writeText(b.el.dataset.copy);
+    b.el.classList.add('copied');
+    setTimeout(() => b.el.classList.remove('copied'), 1400);
+  });
+  else if (b.el.tagName !== 'A') b.el.addEventListener('click', () => {
     if (b.state !== 'done') return;
     b.state = 'idle';
     b.el.classList.remove('done');

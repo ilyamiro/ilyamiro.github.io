@@ -48,7 +48,16 @@ footer { padding-top: 22vh; }
 a.tb.done:hover .ul, a.tb.done:focus-visible .ul { stroke-dashoffset: 0 !important; }
 a.tb.done:hover path:not(.ul) { stroke: #f7b77a; }
 a.tb:focus-visible { outline: none; }
-.tb:not(a).done { cursor: crosshair; }
+.tb:not(a):not(button).done { cursor: crosshair; }
+
+/* contact buttons: the outline and label are drawn like the text */
+.btns { display: flex; flex-wrap: wrap; gap: .9rem 1rem; margin: 1.6rem 0 1.4rem; }
+.btns .tb { display: inline-block; margin: 0; }
+button.tb { background: none; border: 0; font: inherit; cursor: pointer; }
+.btn.done path { transition: stroke .25s; }
+.tb.btn.done:hover path:not(.ul), .tb.btn.done:focus-visible path:not(.ul) { stroke: #f39c4a; }
+.btn.copied path { stroke: #5cbd6c !important; }
+.btn:focus-visible { outline: none; }
 
 @keyframes draw { from { stroke-dashoffset: 1; opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
 @keyframes ink { 0%, 30% { stroke: var(--c); } 100% { stroke: var(--ink); } }
