@@ -35,9 +35,15 @@
       <section id="projects">
         <h2 class="tb" data-size="h">projects</h2>
         <article class="proj">
-          <h3 class="tb" data-size="h3">serpantinum</h3>
-          <p class="tb">a desktop shell for wayland: bar, dock, widgets, lock screen, launcher and settings, released almost every week and shared through a community presets site. it runs on hyprland, niri, sway, mango and umbriel.</p>
-          <p class="tb">the services under it are mine too: a rust core that idles at about 24 mb, a c++ pipewire audio engine with its own equalizer, and a rust daemon for display colour.</p>
+          <div class="ptitle">
+            <div class="tb logo" data-size="logo" aria-hidden="true"></div>
+            <h3 class="tb" data-size="h3">serpantinum</h3>
+          </div>
+          <p class="tb">a desktop shell for wayland. bar, widgets, lock screen, launcher and settings in one place, with a community that shares its setups as presets.</p>
+          <figure class="shots two">
+            <a href="img/serpantinum-lyrics.webp" target="_blank"><img src="img/serpantinum-lyrics.webp" width="1280" height="720" loading="lazy" alt="serpantinum with the music player showing synced lyrics, over a forest road wallpaper"></a>
+            <a href="img/serpantinum-widgets.webp" target="_blank"><img src="img/serpantinum-widgets.webp" width="1280" height="720" loading="lazy" alt="serpantinum with stopwatch and clock widgets over a painting of a ship in a storm"></a>
+          </figure>
           <p class="tb dim" data-size="small">qml · rust · c++ · 8074 stars · 405 forks</p>
           <div class="links">
             <a class="tb link" data-size="small" href="https://serpantinum.dev">serpantinum.dev →</a>
@@ -47,6 +53,10 @@
         <article class="proj">
           <h3 class="tb" data-size="h3">5d chess research</h3>
           <p class="tb">how much is a piece worth when it can travel in time? i derive exact move counts for every piece on multiverses of any shape, then test them on 4.1 million positions from 68,000 recorded games and on about 580,000 engine games played for the study.</p>
+          <figure class="shots">
+            <a href="img/5d-timelines.webp" target="_blank"><img src="img/5d-timelines.webp" width="1280" height="720" loading="lazy" alt="a 5d chess game where moves into the past have opened several timelines"></a>
+            <figcaption>from the paper: every move into the past opens a new timeline.</figcaption>
+          </figure>
           <p class="tb dim" data-size="small">paper in progress · python · rust</p>
         </article>
         <article class="proj">
@@ -58,6 +68,11 @@
         <article class="proj">
           <h3 class="tb" data-size="h3">chesser</h3>
           <p class="tb">turns any image into a grid of chessboards. every board is a legal position, most of them taken from real lichess games.</p>
+          <figure class="shots two">
+            <a href="img/chesser-forest.webp" target="_blank"><img src="img/chesser-forest.webp" width="960" height="540" loading="lazy" alt="a photo of a misty forest"></a>
+            <a href="img/chesser-forest-chess.webp" target="_blank"><img src="img/chesser-forest-chess.webp" width="1400" height="817" loading="lazy" alt="the same forest made of 336 chessboards, each a position from a real lichess game"></a>
+            <figcaption>the forest, and the same forest as 336 positions from real lichess games.</figcaption>
+          </figure>
           <p class="tb dim" data-size="small">c · rust · python</p>
           <div class="links"><a class="tb link" data-size="small" href="https://github.com/ilyamiro/chesser">source →</a></div>
         </article>

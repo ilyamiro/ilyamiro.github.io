@@ -5,6 +5,7 @@
 //   A  circular arc        (h + r cos t, k + r sin t) {t0 <= t <= t1}
 //   E  elliptical arc      (h + a cos t, k + b sin t) {t0 <= t <= t1}
 //   P  point               (x, y)
+//   C  cubic Bézier       (a + bt + ct² + dt³, e + ft + gt² + ht³) {0 <= t <= 1}
 //   B  lemniscate          (h + a cos t / (1 + sin^2 t), k + a sin t cos t / (1 + sin^2 t))
 //
 // Angles are in degrees; a0 > a1 means the arc is traced clockwise.
@@ -80,6 +81,7 @@ GLYPHS['’'] = GLYPHS["'"];
 export function shift(p, dx, dy) {
   if (p.k === 'L') return { ...p, x1: p.x1 + dx, y1: p.y1 + dy, x2: p.x2 + dx, y2: p.y2 + dy };
   if (p.k === 'P') return { ...p, x: p.x + dx, y: p.y + dy };
+  if (p.k === 'C') return { ...p, pts: p.pts.map(([x, y]) => [x + dx, y + dy]) };
   return { ...p, cx: p.cx + dx, cy: p.cy + dy };
 }
 
@@ -89,6 +91,13 @@ export function sample(p) {
   if (p.k === 'L') return [[p.x1, p.y1], [p.x2, p.y2]];
   if (p.k === 'P') {
     for (let i = 0; i <= 12; i++) { const t = (i / 12) * 2 * Math.PI; o.push([p.x + 0.22 * Math.cos(t), p.y + 0.22 * Math.sin(t)]); }
+    return o;
+  }
+  if (p.k === 'C') {
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16, u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+      o.push([0, 1].map((k) => p.pts.reduce((s, q, j) => s + w[j] * q[k], 0)));
+    }
     return o;
   }
   if (p.k === 'B') {
@@ -141,6 +150,21 @@ export function tex(p) {
     return `${I('y')} = ${num(m)}${I('x')} ${b < 0 ? '−' : '+'} ${num(Math.abs(b))} ${R(num(xa), num(xb), 'x')}`;
   }
   const t = I('t');
+  if (p.k === 'C') { // power basis of the Bézier
+    const pow = ['', t, `${t}${SQ}`, `${t}<sup>3</sup>`];
+    const poly = (k) => {
+      const [a, b, c, d] = p.pts.map((q) => q[k]);
+      const co = [a, 3 * (b - a), 3 * (a - 2 * b + c), d - a + 3 * (b - c)];
+      let out = '';
+      co.forEach((v, j) => {
+        if (Math.abs(v) < 0.005) return;
+        const mag = (j && Math.abs(Math.abs(v) - 1) < 0.005 ? '' : num(Math.abs(v))) + pow[j];
+        out += out ? ` ${v < 0 ? '−' : '+'} ${mag}` : `${v < 0 ? '−' : ''}${mag}`;
+      });
+      return out || '0';
+    };
+    return `(${poly(0)}, ${poly(1)}) ${R(0, 1, 't')}`;
+  }
   if (p.k === 'B') {
     const den = `(1 + sin${SQ}${t})`;
     return `(${num(p.cx)} + ${num(p.a)} cos ${t} / ${den}, ${num(p.cy)} + ${num(p.a)} sin ${t} cos ${t} / ${den})`;

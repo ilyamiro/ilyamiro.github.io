@@ -1,4 +1,5 @@
 import { GLYPHS, layout, sample, tex, num, shift } from './glyphs.js';
+import { LOGO, LOGO_W } from './logo.js';
 import { integralPath, integralPieces, GLYPH, STEM_X } from './integral.js';
 
 const $ = (s) => document.querySelector(s);
@@ -16,6 +17,7 @@ const SIZES = {
   h3:    { unit: 3.1,  mob: .9,  sw: 1.6,  ls: 1.8, lh: 15, total: 800,  s0: 40, s1: 110, base: 70, per: 12, camW: 38 },
   body:  { unit: 2.2,  mob: .95, sw: 1.35, ls: 1.7, lh: 16, total: 3400, s0: 9,  s1: 60,  base: 60, per: 8,  camW: 34 },
   btn:   { unit: 2.1,  mob: 1,   sw: 1.25, ls: 1.7, lh: 16, total: 900,  s0: 30, s1: 80,  base: 60, per: 7,  camW: 44 },
+  logo:  { unit: 3.4,  mob: 1,   sw: 1.2,  ls: 0,   lh: 15, total: 2400, s0: 60, s1: 260, base: 20, per: 25, camW: 26 },
   small: { unit: 1.75, mob: 1,   sw: 1.15, ls: 1.7, lh: 16, total: 1700, s0: 12, s1: 60,  base: 50, per: 7,  camW: 34 },
 };
 
@@ -43,6 +45,15 @@ function labelPath(str, x, y, u) {
 }
 const strokeCount = (s) => layout(s, Infinity, 1, 1).strokes.length;
 
+// the Serpantinum logo: each contour is one "glyph", each segment a cubic Bézier or a line
+const logoPrim = (g) => g.length === 8
+  ? { k: 'C', pts: [[g[0], g[1]], [g[2], g[3]], [g[4], g[5]], [g[6], g[7]]] }
+  : { k: 'L', x1: g[0], y1: g[1], x2: g[2], y2: g[3] };
+const logoLayout = () => ({
+  lines: 1, widths: [LOGO_W], glyphCount: LOGO.length,
+  strokes: LOGO.flatMap((contour, gi) => contour.map((g) => ({ prim: logoPrim(g), gi }))),
+});
+
 // a button outline around a label of width w: a stadium (two lines, two half circles), r = its radius
 const PILL_R = 7.4, PILL_K = 3.2, PILL_X = 2.2; // PILL_X: extra room either side of the label
 function pill(w) {
@@ -69,7 +80,8 @@ function build(b) {
   const pad = 2 * unit;
   const btn = b.el.classList.contains('btn');
   const oneLine = btn || b.el.closest('.links'); // sized by their text, never wrapped
-  const lo = layout(b.text, oneLine ? Infinity : (avail - pad) / unit, S.ls, S.lh);
+  const logo = b.el.classList.contains('logo');
+  const lo = logo ? logoLayout() : layout(b.text, oneLine ? Infinity : (avail - pad) / unit, S.ls, S.lh);
   let wMax = Math.max(...lo.widths);
   if (btn) { // the outline is drawn first, then the label inside it
     lo.strokes = [...pill(wMax).map((prim) => ({ prim, gi: 0 })), ...lo.strokes.map((s) => ({ prim: shift(s.prim, PILL_R + PILL_X, 0), gi: s.gi + 1 }))];
@@ -97,6 +109,12 @@ function build(b) {
     paths += `<path d="${d}" pathLength="1" stroke-width="${w}" style="--c:${c}"/>`;
     return { pts, cum, len: Math.max(len, 0.5), gi: s.gi, c, bb: [x0, y0, x1, y1], html: tex(s.prim) };
   });
+  if (logo) { // the region the outline encloses, filled once it is drawn
+    const P = (x, y) => `${X(x)} ${Y(y)}`;
+    const d = LOGO.map((c) => `M${P(c[0][0], c[0][1])}` + c.map((g) => g.length === 8
+      ? `C${P(g[2], g[3])} ${P(g[4], g[5])} ${P(g[6], g[7])}` : `L${P(g[2], g[3])}`).join('') + 'Z').join('');
+    paths = `<path class="fill" d="${d}" fill-rule="evenodd"/>` + paths;
+  }
   if (b.el.tagName === 'A' && !btn) paths += `<path class="ul" d="M${X(0)} ${Y(-2.2)}L${X(wMax)} ${Y(-2.2)}" pathLength="1" stroke-width="${S.sw}"/>`;
 
   const ml = b.el.classList.contains('right') ? `margin-right:${-pad}px` : `margin-left:${-pad}px`;
@@ -105,10 +123,10 @@ function build(b) {
   sr.textContent = b.text;
   b.el.replaceChildren(sr);
   b.el.insertAdjacentHTML('beforeend', `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="${ml}">${paths}</svg>`);
-  b.paths = [...b.el.querySelectorAll('svg path:not(.ul)')];
+  b.paths = [...b.el.querySelectorAll('svg path:not(.ul):not(.fill)')];
   b.glyphs = lo.glyphCount;
   const bot = btn ? PILL_K - PILL_R : -(lo.lines - 1) * S.lh - 3.5;
-  b.bbox = { x: 0, y: bot, w: wMax, h: 8 - bot };
+  b.bbox = { x: 0, y: bot, w: wMax, h: (logo ? 9.5 : 8) - bot };
 }
 
 let nextFree = 0;
@@ -398,7 +416,7 @@ function countFooter() {
   const cb = blocks.find((b) => b.el.hasAttribute('data-count'));
   if (!cb) return;
   const tpl = cb.text;
-  const base = blocks.filter((b) => b !== cb).reduce((s, b) => s + strokeCount(b.text) + (b.el.classList.contains('btn') ? 4 : 0), 0) + integralCount();
+  const base = blocks.filter((b) => b !== cb).reduce((s, b) => s + strokeCount(b.text) + (b.el.classList.contains('btn') ? 4 : 0) + (b.el.classList.contains('logo') ? logoLayout().strokes.length : 0), 0) + integralCount();
   let n = base;
   for (let i = 0; i < 8; i++) {
     const nn = base + strokeCount(tpl.replace('{n}', n));
