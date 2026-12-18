@@ -57,6 +57,7 @@ section { padding-top: 18vh; }
 /* screenshots and figures */
 .shots { display: grid; gap: .7rem; margin: 1.3rem 0 1rem; }
 .shots.two { grid-template-columns: 1fr 1fr; }
+.shots.small { max-width: 78%; }
 .shots a { display: block; }
 .shots img { display: block; background: var(--bg); width: 100%; height: auto; border: 1px solid var(--line); }
 .shots.two img { aspect-ratio: 16 / 9; object-fit: cover; }
