@@ -15,7 +15,12 @@ body { font-family: 'STIX Two Text', Georgia, serif; overflow-x: hidden; min-hei
 ::selection { background: #4d9ae655; }
 
 main { position: relative; z-index: 1; }
-#life { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; opacity: .085; }
+#life { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 0; opacity: .085; image-rendering: pixelated;
+  /* 2px lines between the 10px cells */
+  -webkit-mask-image: linear-gradient(90deg, transparent 1px, #000 1px, #000 9px, transparent 9px), linear-gradient(transparent 1px, #000 1px, #000 9px, transparent 9px);
+  mask-image: linear-gradient(90deg, transparent 1px, #000 1px, #000 9px, transparent 9px), linear-gradient(transparent 1px, #000 1px, #000 9px, transparent 9px);
+  -webkit-mask-size: 10px 10px; mask-size: 10px 10px;
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
 #integral { position: absolute; left: 0; top: 0; width: var(--gut); pointer-events: none; }
 #integral svg { display: block; overflow: visible; }
 #integral a { pointer-events: auto; cursor: pointer; }

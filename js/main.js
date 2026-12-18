@@ -226,8 +226,8 @@ function updateIntegral(dt) {
   const prog = clamp(scrollY / max, 0, 1);
   const target = Math.min(ig.H + 80, scrollY + vh * (0.72 + 0.28 * prog ** 3) + prog ** 6 * 80);
   reveal = REDUCE ? target : reveal + (target - reveal) * (1 - Math.exp(-dt / 1000 * 3.2));
-  ig.rect.setAttribute('height', (reveal + 40).toFixed(1));
-  revealCalc(reveal);
+  const hv = (reveal + 40).toFixed(1);
+  if (hv !== ig.hv) { ig.hv = hv; ig.rect.setAttribute('height', hv); revealCalc(reveal); }
 }
 
 // formulas of the integral itself, shown first in the panel: the cmex10 glyph's quadratic Béziers
@@ -280,8 +280,10 @@ function feed(now) {
       queue.push({ html: s.html, c: s.c, n: ++plotted, what: describe(f, s), g: f.el.dataset.art ? '' : s.ch || '' });
     }
   }
-  const loose = queue.filter((q) => !q.keep);
-  if (loose.length > 12) loose.slice(0, loose.length - 12).forEach((q) => queue.splice(queue.indexOf(q), 1));
+  if (queue.length > 12) {
+    const loose = queue.filter((q) => !q.keep);
+    if (loose.length > 12) loose.slice(0, loose.length - 12).forEach((q) => queue.splice(queue.indexOf(q), 1));
+  }
   if (queue.length && now - lastRow > 55) {
     const s = queue.shift();
     const r = document.createElement('div');
@@ -328,13 +330,17 @@ function partial(s, p, X, Y) {
   }
   gx.stroke();
 }
+const labelCache = new Map();
 function canvasLabel(str, x, y, u) {
+  let ls = labelCache.get(str);
+  if (!ls) { if (labelCache.size > 400) labelCache.clear(); labelCache.set(str, (ls = textLines(str).lines)); }
   gx.beginPath();
-  for (const l of textLines(str).lines) l.forEach(([a, b], i) => (i ? gx.lineTo : gx.moveTo).call(gx, x + a * u, y - b * u));
+  for (const l of ls) l.forEach(([a, b], i) => (i ? gx.lineTo : gx.moveTo).call(gx, x + a * u, y - b * u));
   gx.stroke();
 }
 const fmt = (v) => num(v).replace('−', '-');
 
+let graphKey = null;
 function graph(now, dt) {
   if (!GW) return;
   const f = focus;
@@ -351,7 +357,14 @@ function graph(now, dt) {
     }
   }
   const k = 1 - Math.exp(-dt / 1000 * 2.4);
+  const ox = cam.x, oy = cam.y, ow = cam.w;
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.w *= Math.pow(tw / cam.w, k * 0.8);
+  // nothing being written and the camera at rest (under 0.01px of motion): the last frame stands
+  const px = GW / cam.w;
+  const still = Math.abs(cam.x - ox) * px < 0.01 && Math.abs(cam.y - oy) * px < 0.01 && Math.abs(cam.w - ow) * px < 0.01;
+  const busy = f && f.state === 'drawing';
+  if (still && !busy && graphKey === (f && f.state) + GW) return;
+  graphKey = busy ? null : (f && f.state) + GW;
 
   const s = GW / cam.w, vh = GH / s;
   const x0 = cam.x - cam.w / 2, x1 = cam.x + cam.w / 2, y0 = cam.y - vh / 2, y1 = cam.y + vh / 2;
@@ -363,14 +376,16 @@ function graph(now, dt) {
   // grid: x = n·step and y = n·step
   const st = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((v) => v * s >= 15) || 1000, major = st * 5;
   const isMajor = (v) => Math.abs(v / major - Math.round(v / major)) < 1e-6;
+  // one path per direction and weight; lines of one path never overlap, so this matches line-by-line
   gx.lineWidth = 1;
-  for (let x = Math.ceil(x0 / st) * st; x <= x1; x += st) {
-    gx.strokeStyle = isMajor(x) ? 'rgba(255,255,255,.085)' : 'rgba(255,255,255,.03)';
-    gx.beginPath(); gx.moveTo(X(x), 0); gx.lineTo(X(x), GH); gx.stroke();
-  }
-  for (let y = Math.ceil(y0 / st) * st; y <= y1; y += st) {
-    gx.strokeStyle = isMajor(y) ? 'rgba(255,255,255,.085)' : 'rgba(255,255,255,.03)';
-    gx.beginPath(); gx.moveTo(0, Y(y)); gx.lineTo(GW, Y(y)); gx.stroke();
+  for (const maj of [false, true]) {
+    gx.strokeStyle = maj ? 'rgba(255,255,255,.085)' : 'rgba(255,255,255,.03)';
+    gx.beginPath();
+    for (let x = Math.ceil(x0 / st) * st; x <= x1; x += st) if (isMajor(x) === maj) { gx.moveTo(X(x), 0); gx.lineTo(X(x), GH); }
+    gx.stroke();
+    gx.beginPath();
+    for (let y = Math.ceil(y0 / st) * st; y <= y1; y += st) if (isMajor(y) === maj) { gx.moveTo(0, Y(y)); gx.lineTo(GW, Y(y)); }
+    gx.stroke();
   }
   gx.strokeStyle = 'rgba(236,231,221,.42)';
   gx.lineWidth = 1.2;
@@ -467,8 +482,6 @@ function wave(now) {
 // Dead cells fade out over a few generations. Quiet boards get a small random patch now and then.
 const lc = $('#life'), lx = lc.getContext('2d');
 const CELL = 10, GEN_MS = 140, FADE = 0.55;
-const lifeBuf = document.createElement('canvas'), lbx = lifeBuf.getContext('2d');
-const gaps = document.createElement('canvas');
 let CW = 0, CH = 0, cur, nxt, heat, img, xl, xr, lastGen = 0;
 
 function soup(x0, y0, w, h, p) {
@@ -490,51 +503,36 @@ function lifeStep() {
   [cur, nxt] = [nxt, cur];
   return changed;
 }
+// The canvas holds one pixel per cell; CSS scales it up (pixelated) and a static mask cuts the
+// lines between cells, so a generation costs one small putImageData.
 function sizeLife() {
-  const dpr = Math.min(2, devicePixelRatio || 1);
   const w = Math.ceil(innerWidth / CELL), h = Math.ceil(innerHeight / CELL);
-  lc.width = Math.round(innerWidth * dpr); lc.height = Math.round(innerHeight * dpr);
-  lx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (w !== CW || h !== CH) { // new board, pre-run so it starts mid-life
-    CW = w; CH = h;
-    cur = new Uint8Array(CW * CH); nxt = new Uint8Array(CW * CH); heat = new Uint8Array(CW * CH);
-    xl = new Int32Array(CW); xr = new Int32Array(CW);
-    for (let x = 0; x < CW; x++) { xl[x] = (x + CW - 1) % CW; xr[x] = (x + 1) % CW; }
-    soup(0, 0, CW, CH, 0.32);
-    for (let g = 0; g < 320; g++) lifeStep();
-    for (let i = 0; i < cur.length; i++) heat[i] = cur[i] * 255;
-    lifeBuf.width = CW; lifeBuf.height = CH;
-    img = lbx.createImageData(CW, CH);
-    for (let i = 0; i < CW * CH; i++) { img.data[i * 4] = 236; img.data[i * 4 + 1] = 231; img.data[i * 4 + 2] = 221; }
-  }
-  gaps.width = lc.width; gaps.height = lc.height; // lines between cells, cut out of the scaled image
-  const gx2 = gaps.getContext('2d');
-  gx2.setTransform(dpr, 0, 0, dpr, 0, 0);
-  gx2.fillStyle = '#000';
-  for (let x = 0; x <= CW; x++) gx2.fillRect(x * CELL - 1, 0, 2, CH * CELL);
-  for (let y = 0; y <= CH; y++) gx2.fillRect(0, y * CELL - 1, CW * CELL, 2);
+  if (w === CW && h === CH) return;
+  CW = w; CH = h; // new board, pre-run so it starts mid-life
+  cur = new Uint8Array(CW * CH); nxt = new Uint8Array(CW * CH); heat = new Uint8Array(CW * CH);
+  xl = new Int32Array(CW); xr = new Int32Array(CW);
+  for (let x = 0; x < CW; x++) { xl[x] = (x + CW - 1) % CW; xr[x] = (x + 1) % CW; }
+  soup(0, 0, CW, CH, 0.32);
+  for (let g = 0; g < 320; g++) lifeStep();
+  for (let i = 0; i < cur.length; i++) heat[i] = cur[i] * 255;
+  lc.width = CW; lc.height = CH;
+  lc.style.width = CW * CELL + 'px'; lc.style.height = CH * CELL + 'px';
+  img = lx.createImageData(CW, CH);
+  for (let i = 0; i < CW * CH; i++) { img.data[i * 4] = 236; img.data[i * 4 + 1] = 231; img.data[i * 4 + 2] = 221; }
   paintLife();
 }
 function paintLife() {
   const d = img.data;
   for (let i = 0, n = cur.length; i < n; i++) d[i * 4 + 3] = heat[i];
-  lbx.putImageData(img, 0, 0);
-  lx.globalCompositeOperation = 'copy';
-  lx.imageSmoothingEnabled = false;
-  lx.drawImage(lifeBuf, 0, 0, CW * CELL, CH * CELL);
-  lx.globalCompositeOperation = 'destination-out';
-  lx.setTransform(1, 0, 0, 1, 0, 0);
-  lx.drawImage(gaps, 0, 0);
-  const dpr = lc.width / innerWidth;
-  lx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  lx.globalCompositeOperation = 'source-over';
+  lx.putImageData(img, 0, 0);
 }
 function life(now) {
   if (REDUCE || document.hidden || now - lastGen < GEN_MS) return;
   lastGen = now;
   if (lifeStep() < CW * CH * 0.002) soup(Math.floor(Math.random() * CW), Math.floor(Math.random() * CH), 14, 10, 0.4);
-  for (let i = 0, n = cur.length; i < n; i++) heat[i] = cur[i] ? 255 : heat[i] * FADE;
-  paintLife();
+  const d = img.data;
+  for (let i = 0, n = cur.length; i < n; i++) { const v = cur[i] ? 255 : heat[i] * FADE; heat[i] = v; d[i * 4 + 3] = heat[i]; }
+  lx.putImageData(img, 0, 0);
 }
 
 // ---------- boot ----------

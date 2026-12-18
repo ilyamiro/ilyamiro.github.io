@@ -104,7 +104,7 @@ export function buildCalc(host, { x, y0, y1, avoid }) {
   const lens = els.map((e) => e.offsetWidth);
   const gap = parseFloat(getComputedStyle(els[0]).fontSize) * 3.2;
   let y = y0, k = 0;
-  placed = [];
+  placed = []; shown = 0;
   // go round the derivations until the stem is full
   for (let tries = 0; tries < 200; tries++, k = (k + 1) % els.length) {
     let a = y, b = y + lens[k];
@@ -122,6 +122,7 @@ export function buildCalc(host, { x, y0, y1, avoid }) {
 }
 
 // show every step the integral's reveal (page px) has passed
+let shown = 0;
 export function revealCalc(r) {
-  for (const p of placed) if (!p.on && r > p.y) { p.on = true; p.el.classList.add('on'); }
+  while (shown < placed.length && r > placed[shown].y) placed[shown++].el.classList.add('on');
 }
