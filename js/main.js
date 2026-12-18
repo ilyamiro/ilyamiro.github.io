@@ -297,15 +297,14 @@ function pickFocus(now) {
 function feed(now) {
   const f = focus;
   if (f && f.state === 'drawing') {
+    if (f.emit < f.strokes.length && f.t0 + f.strokes[f.emit].t <= now && queue.length && queue[0].keep) queue.length = 0;
     while (f.emit < f.strokes.length && f.t0 + f.strokes[f.emit].t <= now) {
       const s = f.strokes[f.emit++];
       queue.push({ html: s.html, c: s.c, n: ++plotted, what: describe(f, s), g: f.el.dataset.art ? '' : s.ch || '' });
     }
   }
-  if (queue.length > 12) {
-    const loose = queue.filter((q) => !q.keep);
-    if (loose.length > 12) loose.slice(0, loose.length - 12).forEach((q) => queue.splice(queue.indexOf(q), 1));
-  }
+  // keep up with the pen: a backlog is cut to the latest few rows instead of played through
+  if (queue.length > 6 && !queue[0].keep) queue.splice(0, queue.length - 6);
   if (queue.length && now - lastRow > 55) {
     const s = queue.shift();
     const r = document.createElement('div');
@@ -421,16 +420,23 @@ function graph(now, dt) {
   for (let y = Math.ceil(y0 / major) * major; y <= y1; y += major) if (Math.abs(y) > 1e-9) canvasLabel(fmt(y), axx, Y(y) - 4, lu);
 
   // the strokes of the block being written
+  // finished strokes are kept as shapes in graph units and placed by the canvas transform,
+  // so a frame does not recompute their points; the stroke being drawn is built as before
   if (f) {
+    const world = [gdpr * s, 0, 0, -gdpr * s, -x0 * s * gdpr, y1 * s * gdpr];
     for (const st2 of f.strokes) {
       const p = f.state === 'done' ? 1 : clamp((now - f.t0 - st2.t) / st2.d, 0, 1);
       if (p <= 0) continue;
       const [bx0, by0, bx1, by1] = st2.bb;
       if (bx1 < x0 || bx0 > x1 || by1 < y0 || by0 > y1) continue;
       gx.strokeStyle = st2.c;
-      gx.globalAlpha = p < 1 ? 1 : 0.55;
-      gx.lineWidth = p < 1 ? 3 : 2.1;
-      partial(st2, p, X, Y);
+      if (p < 1) { gx.globalAlpha = 1; gx.lineWidth = 3; partial(st2, p, X, Y); continue; }
+      if (!st2.path) { st2.path = new Path2D(); st2.pts.forEach(([a, b], i) => (i ? st2.path.lineTo(a, b) : st2.path.moveTo(a, b))); }
+      gx.globalAlpha = 0.55;
+      gx.setTransform(...world);
+      gx.lineWidth = 2.1 / s;
+      gx.stroke(st2.path);
+      gx.setTransform(gdpr, 0, 0, gdpr, 0, 0);
     }
     gx.globalAlpha = 1;
   }
@@ -586,11 +592,13 @@ buildAll();
 queue.push(...integralFormulas().map((f) => ({ ...f, n: ++plotted })));
 
 const byEl = new Map(blocks.map((b) => [b.el, b]));
+// Blocks start drawing as they come into view. One that leaves the view while still drawing is
+// finished at once: nobody sees it, so its animation, formulas and graph work can stop.
 const io = new IntersectionObserver((entries) => {
-  entries.filter((e) => e.isIntersecting).map((e) => byEl.get(e.target)).sort((a, b) => a.i - b.i).forEach((b) => {
-    io.unobserve(b.el);
-    start(b);
-  });
+  let cut = false;
+  entries.filter((e) => !e.isIntersecting).forEach((e) => { const b = byEl.get(e.target); if (b.state === 'drawing') { finish(b); cut = true; } });
+  if (cut) nextFree = blocks.reduce((m, b) => (b.state === 'drawing' ? Math.max(m, b.t0 + b.end) : m), 0); // free the schedule
+  entries.filter((e) => e.isIntersecting).map((e) => byEl.get(e.target)).sort((a, b) => a.i - b.i).forEach((b) => start(b));
 }, { rootMargin: '0px 0px -12% 0px' });
 blocks.forEach((b) => {
   io.observe(b.el);
