@@ -7,27 +7,46 @@
   --panel-w: clamp(380px, 37vw, 600px);
   color-scheme: dark;
 }
-@font-face { font-family: KaTeX_Main; src: url(https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/fonts/KaTeX_Main-Regular.woff2) format('woff2'); font-display: swap; }
-@font-face { font-family: KaTeX_Math; font-style: italic; src: url(https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/fonts/KaTeX_Math-Italic.woff2) format('woff2'); font-display: swap; }
+/* fonts served from this site: no other origins to connect to before text can be set */
+@font-face { font-family: KaTeX_Main; src: url(../fonts/KaTeX_Main-Regular.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: KaTeX_Math; font-style: italic; src: url(../fonts/KaTeX_Math-Italic.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'STIX Two Text'; src: url(../fonts/stix-latin.woff2) format('woff2'); font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'STIX Two Text'; font-style: italic; src: url(../fonts/stix-italic-latin.woff2) format('woff2'); font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'STIX Two Text'; src: url(../fonts/stix-greek.woff2) format('woff2'); font-display: swap;
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
+@font-face { font-family: 'STIX Two Text'; font-style: italic; src: url(../fonts/stix-italic-greek.woff2) format('woff2'); font-display: swap;
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: var(--bg); color: var(--ink); scroll-behavior: smooth; }
 body { font-family: 'STIX Two Text', Georgia, serif; overflow-x: hidden; min-height: 100vh; }
 ::selection { background: #4d9ae655; }
 
 main { position: relative; z-index: 1; }
-#life { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 0; opacity: .03; image-rendering: pixelated;
-  /* 2px lines between the 10px cells */
-  -webkit-mask-image: linear-gradient(90deg, transparent 1px, #000 1px, #000 9px, transparent 9px), linear-gradient(transparent 1px, #000 1px, #000 9px, transparent 9px);
-  mask-image: linear-gradient(90deg, transparent 1px, #000 1px, #000 9px, transparent 9px), linear-gradient(transparent 1px, #000 1px, #000 9px, transparent 9px);
-  -webkit-mask-size: 10px 10px; mask-size: 10px 10px;
-  -webkit-mask-composite: source-in; mask-composite: intersect; }
+/* the Game of Life: an opaque canvas, one pixel per cell, its colours already faded into the
+   background; a static grid of 2px background-coloured lines over it cuts it into 10px cells */
+#life { position: fixed; left: 0; top: 0; pointer-events: none; z-index: -1; image-rendering: pixelated; }
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(90deg, var(--bg) 1px, transparent 1px, transparent 9px, var(--bg) 9px),
+    linear-gradient(var(--bg) 1px, transparent 1px, transparent 9px, var(--bg) 9px);
+  background-size: 10px 10px;
+}
 #integral { position: absolute; left: 0; top: 0; width: var(--gut); pointer-events: none; }
 #integral svg { display: block; overflow: visible; }
+#integral .rv { position: absolute; left: -40px; top: -40px; overflow: hidden; will-change: transform; }
+#integral .rv > div { padding: 40px 0 0 40px; will-change: transform; }
 #integral a { pointer-events: auto; cursor: pointer; }
 /* worked integrals, turned along the stem: tops of the letters face the integral */
 .calc-step { position: absolute; transform-origin: 0 0; transform: rotate(-90deg); display: flex; align-items: baseline; gap: .3em; white-space: nowrap; font: 15px/1.5 KaTeX_Main, serif; color: rgba(236,231,221,.6); }
-.calc-step > span { display: inline-block; opacity: 0; transform: translateY(.5em); transition: opacity .5s, transform .6s cubic-bezier(.2,.7,.2,1); transition-delay: calc(var(--i) * 70ms); }
-.calc-step.on > span { opacity: 1; transform: none; }
+/* a step waits hidden (visibility, not opacity: hundreds of transparent tokens would each need a
+   compositor effect), and its tokens fade and rise in one after another when it is revealed */
+.calc-step:not(.on) { visibility: hidden; }
+.calc-step > span { display: inline-block; }
+.calc-step.on > span { animation: tokFade .5s ease backwards, tokRise .6s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--i) * 70ms); }
+@keyframes tokFade { from { opacity: 0; } }
+@keyframes tokRise { from { transform: translateY(.5em); } }
 .calc-step i { font-family: KaTeX_Math, serif; }
 .calc-step sup, .calc-step sub { font-size: .68em; }
 .calc-step .lims { display: inline-flex; flex-direction: column; font-size: .62em; line-height: 1.05; vertical-align: .8em; margin-left: .12em; }
@@ -80,10 +99,12 @@ footer { padding-top: 22vh; }
 .tb path {
   fill: none; stroke: var(--ink);
   stroke-linecap: round; stroke-linejoin: round;
-  stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0;
+  visibility: hidden; /* until the block is written: meanwhile its strokes are drawn on a canvas */
 }
-.tb.done path { stroke-dashoffset: 0; opacity: 1; transition: stroke .4s; }
-.tb .ul { stroke-dashoffset: 1 !important; opacity: 1; stroke: #f39c4a; transition: stroke-dashoffset .6s cubic-bezier(.6, 0, .2, 1); }
+.tb.done path { visibility: visible; transition: stroke .4s; }
+.tb.drawing { position: relative; }
+.tb .pen { position: absolute; top: 0; pointer-events: none; }
+.tb .ul { visibility: visible; stroke-dasharray: 1 1; stroke-dashoffset: 1 !important; stroke: #f39c4a; transition: stroke-dashoffset .6s cubic-bezier(.6, 0, .2, 1); }
 a.tb.done:hover .ul, a.tb.done:focus-visible .ul { stroke-dashoffset: 0 !important; }
 a.tb.done:hover path:not(.ul) { stroke: #f7b77a; }
 a.tb:focus-visible { outline: none; }
@@ -98,9 +119,6 @@ button.tb { background: none; border: 0; font: inherit; cursor: pointer; }
 .btn.copied path { stroke: #5cbd6c !important; }
 .btn:focus-visible { outline: none; }
 
-@keyframes draw { from { stroke-dashoffset: 1; opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
-@keyframes ink { 0%, 20% { stroke: var(--c); } 100% { stroke: var(--ink); } }
-
 .wave { margin-top: 9vh; width: 100%; }
 .wave canvas { display: block; width: 100%; height: 90px; }
 .wave figcaption { margin-top: .5rem; font-size: 15px; color: var(--mute); font-style: normal; }
@@ -108,8 +126,10 @@ button.tb { background: none; border: 0; font: inherit; cursor: pointer; }
 /* the plotting panel */
 .panel {
   position: fixed; top: 0; right: 0; bottom: 0; width: var(--panel-w);
+  z-index: 2; /* above the page, which on phones scrolls under the strip at the bottom */
   display: flex; flex-direction: column;
   background: var(--bg); border-left: 1px solid var(--line); overflow: hidden;
+  contain: strict; /* rows coming and going never re-lay out the page */
 }
 .ph {
   display: flex; align-items: baseline; padding: .9rem 1rem;
@@ -155,5 +175,5 @@ button.tb { background: none; border: 0; font: inherit; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .row { animation: none; }
+  .row, .calc-step > span { animation: none !important; }
 }

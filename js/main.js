@@ -8,7 +8,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const COLORS = ['#7f9cc0', '#c58b6e', '#93a780']; // dusty blue, clay, sage: muted so they sit close to the ink
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ASC = 9.6, DESC = 4.4; // text-unit padding above the baseline / below the last baseline
-const mobile = () => innerWidth < 900;
+// the narrow layout; kept up to date on resize, since reading innerWidth after the page has
+// changed forces a layout
+let narrow = innerWidth < 900, vh = innerHeight;
+const mobile = () => narrow;
 
 // unit = px per font unit, sw = stroke px, ls = letter spacing, lh = line height (units)
 // total/s0/s1 = glyph stagger budget, base/per = stroke duration (ms, ms per unit), camW = graph zoom
@@ -76,10 +79,15 @@ const blocks = [...document.querySelectorAll('.tb')].map((el, i) => ({
 }));
 const sections = [...document.querySelectorAll('section[id]')];
 
-function build(b) {
+// Each block is an SVG whose strokes are merged into a few paths, shown once the block is done.
+// While a block is being written its strokes are drawn on a canvas laid over the SVG: one canvas
+// per block costs far less than thousands of separately animated SVG paths.
+// avail: the block's width, read for all blocks before any is built (reading it between builds
+// would force a layout per block); m: whether the page is in its narrow layout
+function build(b, avail = b.el.clientWidth, m = mobile()) {
   const S = SIZES[b.size];
-  const avail = b.el.clientWidth || 300;
-  let unit = S.unit * (mobile() ? S.mob : 1);
+  avail ||= 300;
+  let unit = S.unit * (m ? S.mob : 1);
   if (S.fit) unit = Math.min(unit, (avail - 8) / (layout(b.text, Infinity, S.ls, S.lh).widths[0] + 2));
   const pad = 2 * unit;
   const btn = b.el.classList.contains('btn');
@@ -93,49 +101,68 @@ function build(b) {
     wMax += 2 * (PILL_R + PILL_X);
   }
   const W = Math.ceil(wMax * unit + pad * 2), H = Math.ceil((ASC + (lo.lines - 1) * S.lh + DESC) * unit);
-  const X = (x) => (pad + x * unit).toFixed(1), Y = (y) => ((ASC - y) * unit).toFixed(1);
+  const X = (x) => Math.round((pad + x * unit) * 10) / 10, Y = (y) => Math.round((ASC - y) * unit * 10) / 10;
 
-  let paths = '';
+  const right = b.el.classList.contains('right');
+  const ml = right ? `margin-right:${-pad}px` : `margin-left:${-pad}px`;
+  const sr = document.createElement('span');
+  sr.className = 'sr';
+  sr.textContent = b.text;
+  b.el.replaceChildren(sr);
+  b.el.insertAdjacentHTML('beforeend', `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="${ml}"></svg>`);
+  b.glyphs = lo.glyphCount;
+  b.W = W; b.H = H; b.left = right ? avail + pad - W : -pad; // where the canvas goes, over the svg
+  const bot = btn ? PILL_K - PILL_R : art ? art.bot : -(lo.lines - 1) * S.lh - 3.5;
+  b.bbox = { x: 0, y: bot, w: wMax, h: (art ? art.top : 8) - bot };
+  // The page's layout needs only the svg's size. Its strokes are worked out later, just before
+  // the block is written or when the page is idle: most blocks start far below the first screen.
+  b.make = () => strokes(b, lo, S, X, Y, unit, wMax, btn, art);
+  if (b.state === 'done') ensure(b);
+}
+const ensure = (b) => { if (b.make) { b.make(); b.make = null; } };
+
+function strokes(b, lo, S, X, Y, unit, wMax, btn, art) {
+  // opaque strokes of one width become one path (they share a colour, so overlaps look the same);
+  // faint strokes stay apart, since they would blend
+  const merged = new Map();
+  let faint = '';
   b.strokes = lo.strokes.map((s, j) => {
-    const pts = sample(s.prim), cum = [0];
+    const pts = sample(s.prim), cum = [0], sp = new Float32Array(pts.length * 2);
     let len = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    let d = '';
     pts.forEach(([x, y], q) => {
       if (q) cum.push((len += Math.hypot(x - pts[q - 1][0], y - pts[q - 1][1])));
       x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      const px = (sp[q * 2] = X(x)), py = (sp[q * 2 + 1] = Y(y));
+      d += `${q ? 'L' : 'M'}${px} ${py}`;
     });
-    const c = COLORS[(b.i * 5 + j) % COLORS.length];
-    let d, w = S.sw;
+    const ci = (b.i * 5 + j) % COLORS.length;
+    let w = S.sw, dot = null;
     if (s.prim.k === 'P') { // a dot: a tiny circle whose stroke fills it in
-      const rd = S.sw * 1.05, r = rd / 2, cx = +X(s.prim.x), cy = +Y(s.prim.y);
+      const rd = S.sw * 1.05, r = rd / 2, cx = X(s.prim.x), cy = Y(s.prim.y);
       d = `M${cx + r} ${cy}A${r} ${r} 0 1 0 ${cx - r} ${cy}A${r} ${r} 0 1 0 ${cx + r} ${cy}`;
-      w = rd;
-    } else d = pts.map(([x, y], q) => `${q ? 'L' : 'M'}${X(x)} ${Y(y)}`).join('');
-    paths += `<path d="${d}" pathLength="1" stroke-width="${w}"${s.faint ? ' stroke-opacity=".4"' : ''} style="--c:${c}"/>`;
-    return { pts, cum, len: Math.max(len, 0.5), gi: s.gi, ch: s.ch, c, bb: [x0, y0, x1, y1], html: tex(s.prim) };
+      w = rd; dot = [cx, cy, r];
+    }
+    if (s.faint) faint += `<path d="${d}" stroke-width="${w}" stroke-opacity=".4"/>`;
+    else merged.set(w, (merged.get(w) || '') + d);
+    return { pts, cum, sp, dot, w, faint: s.faint, len: Math.max(len, 0.5), gi: s.gi, ch: s.ch, prim: s.prim, ci, c: COLORS[ci], bb: [x0, y0, x1, y1] };
   });
+  let paths = faint;
+  for (const [w, d] of merged) paths += `<path d="${d}" stroke-width="${w}"/>`;
   const filled = art ? art.parts.filter((p) => p.fill) : [];
   if (filled.length) { // the region the outlines enclose, filled once they are drawn
     const P = (x, y) => `${X(x)} ${Y(y)}`;
     paths = `<path class="fill" d="${filled.map((p) => outline(p.prims, P, unit)).join('')}" fill-rule="evenodd"/>` + paths;
   }
   if (b.el.tagName === 'A' && !btn) paths += `<path class="ul" d="M${X(0)} ${Y(-2.2)}L${X(wMax)} ${Y(-2.2)}" pathLength="1" stroke-width="${S.sw}"/>`;
-
-  const ml = b.el.classList.contains('right') ? `margin-right:${-pad}px` : `margin-left:${-pad}px`;
-  const sr = document.createElement('span');
-  sr.className = 'sr';
-  sr.textContent = b.text;
-  b.el.replaceChildren(sr);
-  b.el.insertAdjacentHTML('beforeend', `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="${ml}">${paths}</svg>`);
-  b.paths = [...b.el.querySelectorAll('svg path:not(.ul):not(.fill)')];
-  b.glyphs = lo.glyphCount;
-  const bot = btn ? PILL_K - PILL_R : art ? art.bot : -(lo.lines - 1) * S.lh - 3.5;
-  b.bbox = { x: 0, y: bot, w: wMax, h: (art ? art.top : 8) - bot };
-  if (b.state === 'done') merge(b);
+  b.el.querySelector('svg').innerHTML = paths;
 }
 
+const drawing = new Set(); // blocks being written
 let nextFree = 0;
 function start(b, now = performance.now()) {
   if (!b || b.state !== 'idle') return;
+  ensure(b);
   const S = SIZES[b.size];
   b.state = 'drawing';
   let t0 = Math.max(now + 60, nextFree - 350);
@@ -143,45 +170,110 @@ function start(b, now = performance.now()) {
   b.t0 = t0;
   const stag = clamp(S.total / Math.max(1, b.glyphs), S.s0, S.s1);
   let end = 0, g = -1, off = 0;
-  b.strokes.forEach((s, j) => {
+  for (const s of b.strokes) {
     if (s.gi !== g) { g = s.gi; off = 0; }
     s.t = g * stag + off;
     s.d = S.base + s.len * S.per;
     off += s.d * 0.7;
     end = Math.max(end, s.t + s.d);
-    const delay = t0 - now + s.t;
-    if (!REDUCE) b.paths[j].style.animation = `draw ${s.d}ms cubic-bezier(.5,.1,.3,1) ${delay}ms forwards, ink 1800ms ease-out ${delay}ms both`;
-  });
+    s.set = false;
+  }
   b.end = end;
   b.emit = 0;
+  b.lo = 0; // strokes below this index are drawn and inked
   nextFree = t0 + end;
   if (REDUCE) return finish(b);
-  b.timer = setTimeout(() => finish(b), t0 - now + end + 1900);
+  drawing.add(b);
+  io.observe(b.el); // a replayed block is watched again, so it can be cut short off screen
+  wake();
 }
 function finish(b) {
-  clearTimeout(b.timer);
+  ensure(b);
+  drawing.delete(b);
+  if (b.cv) { b.cv.remove(); b.cv = b.ctx = null; }
   b.state = 'done';
+  b.el.classList.remove('drawing');
   b.el.classList.add('done');
-  merge(b);
+  io.unobserve(b.el);
 }
-// A drawn block needs no per-stroke paths: opaque strokes of one width become one path
-// (they share colour, so overlaps look the same). Faint strokes stay apart, since they would blend.
-function merge(b) {
-  if (!b.paths?.length) return;
-  const groups = new Map();
-  for (const p of b.paths) {
-    if (p.hasAttribute('stroke-opacity')) { p.style.animation = ''; continue; }
-    const w = p.getAttribute('stroke-width');
-    groups.set(w, (groups.get(w) || '') + p.getAttribute('d'));
-    p.remove();
+
+// ---------- the pen: strokes being written, on the block's canvas ----------
+// A stroke is drawn along its length with the timing curve cubic-bezier(.5, .1, .3, 1), in its
+// colour; after 20% of 1.8 s the colour eases out (cubic-bezier(0, 0, .58, 1)) into the ink.
+function bezier(x1, y1, x2, y2) {
+  const N = 256, lut = new Float32Array(N + 1);
+  const f = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  for (let i = 0; i <= N; i++) {
+    let lo = 0, hi = 1;
+    for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (f(x1, x2, m) < i / N) lo = m; else hi = m; }
+    lut[i] = f(y1, y2, (lo + hi) / 2);
   }
-  const svg = b.el.querySelector('svg'), ul = svg.querySelector('.ul');
-  for (const [w, d] of groups) {
-    const m = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    m.setAttribute('d', d); m.setAttribute('pathLength', '1'); m.setAttribute('stroke-width', w);
-    svg.insertBefore(m, ul);
+  return (x) => { const v = clamp(x, 0, 1) * N, i = Math.floor(v); return i >= N ? 1 : lut[i] + (lut[i + 1] - lut[i]) * (v - i); };
+}
+const easeDraw = bezier(0.5, 0.1, 0.3, 1), easeInk = bezier(0, 0, 0.58, 1);
+const INK = [236, 231, 221], INK_MS = 1800, MIX_STEPS = 64;
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const MIX = COLORS.map((c) => {
+  const a = hex(c);
+  return Array.from({ length: MIX_STEPS + 1 }, (_, k) => `rgb(${a.map((v, i) => Math.round(v + (INK[i] - v) * (k / MIX_STEPS))).join(',')})`);
+});
+function trace(cx, s, e) { // the first e (0..1) of a stroke's length, in css px
+  const { sp, cum } = s, L = e * s.len;
+  cx.moveTo(sp[0], sp[1]);
+  for (let i = 1; i < cum.length; i++) {
+    if (cum[i] <= L) { cx.lineTo(sp[i * 2], sp[i * 2 + 1]); continue; }
+    const u = (L - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+    cx.lineTo(sp[i * 2 - 2] + (sp[i * 2] - sp[i * 2 - 2]) * u, sp[i * 2 - 1] + (sp[i * 2 + 1] - sp[i * 2 - 1]) * u);
+    break;
   }
-  b.paths = null;
+}
+function write(b, now) {
+  if (now < b.t0) return;
+  let cx = b.ctx;
+  const dpr = Math.min(3, devicePixelRatio || 1);
+  if (!cx) {
+    const cv = (b.cv = document.createElement('canvas'));
+    cv.className = 'pen';
+    cv.width = Math.round(b.W * dpr); cv.height = Math.round(b.H * dpr);
+    cv.style.cssText = `width:${b.W}px;height:${b.H}px;left:${b.left}px`;
+    b.el.classList.add('drawing');
+    b.el.insertBefore(cv, b.el.querySelector('svg'));
+    cx = b.ctx = cv.getContext('2d');
+    cx.lineCap = cx.lineJoin = 'round';
+    b.inked = new Map(); // finished strokes, one path per width
+  }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx.clearRect(0, 0, b.W, b.H);
+  const el = now - b.t0, st = b.strokes;
+  // strokes that are drawn and fully inked join one path per width
+  for (let j = b.lo; j < st.length; j++) {
+    const s = st[j];
+    if (s.set || s.faint || el < s.t + Math.max(s.d, INK_MS)) continue;
+    s.set = true;
+    let p = b.inked.get(s.w);
+    if (!p) b.inked.set(s.w, (p = new Path2D()));
+    if (s.dot) { p.moveTo(s.dot[0] + s.dot[2], s.dot[1]); p.arc(s.dot[0], s.dot[1], s.dot[2], 0, Math.PI * 2); } else trace(p, s, 1);
+  }
+  while (b.lo < st.length && st[b.lo].set) b.lo++;
+  cx.strokeStyle = MIX[0][MIX_STEPS];
+  for (const [w, p] of b.inked) { cx.lineWidth = w; cx.stroke(p); }
+  let left = 0;
+  for (let j = b.lo; j < st.length; j++) {
+    const s = st[j], k = el - s.t;
+    if (s.set) continue;
+    left++;
+    if (k <= 0) continue;
+    const e = easeDraw(k / s.d), m = easeInk((k / INK_MS - 0.2) / 0.8);
+    if (s.faint && e >= 1 && m >= 1) left--;
+    cx.strokeStyle = MIX[s.ci][Math.round(m * MIX_STEPS)];
+    cx.lineWidth = s.w;
+    cx.globalAlpha = s.faint ? 0.4 : 1;
+    cx.beginPath();
+    if (s.dot) cx.arc(s.dot[0], s.dot[1], s.dot[2], 0, -Math.PI * 2 * e, true); else trace(cx, s, e);
+    cx.stroke();
+  }
+  cx.globalAlpha = 1;
+  if (!left) finish(b); // every stroke drawn and inked: the svg takes over
 }
 
 // ---------- the integral ----------
@@ -224,32 +316,38 @@ function buildIntegral() {
   });
 
   const W = 260;
+  // the faint full sign, and over it a bright copy shown down to the reveal line. The copy sits in a
+  // box that clips it (from 40px above and left of it): the box moves down by the reveal while its
+  // content moves back up by as much, so revealing is two compositor transforms and never a repaint.
   host.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-    <defs>
-      <clipPath id="rv"><rect id="rvr" x="-40" y="-40" width="${W + 80}" height="0"/></clipPath>
-    </defs>
     <g fill="#fff" opacity=".05">${shape}</g>
     <g opacity=".12" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"><g stroke-width="1.7">${lims}</g>${ticks.replace(/<a[^>]*>|<\/a>|<rect[^>]*\/>/g, '')}</g>
-    <g clip-path="url(#rv)">
+  </svg><div class="rv" style="width:${W + 80}px;height:${H + 40}px"><div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
       <g fill="#ece7dd" stroke="#ece7dd" stroke-width="1" stroke-linejoin="round">${shape}</g>
       <g fill="none" stroke="#ece7dd" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${lims}</g>
-      <g fill="none" stroke="#ece7dd" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" style="--x:0">${ticks}</g>
-    </g>
-  </svg>`;
-  ig = { rect: host.querySelector('#rvr'), y0, y1, H, P };
+      <g fill="none" stroke="#ece7dd" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${ticks}</g>
+  </svg></div></div>`;
+  const rv = host.querySelector('.rv');
+  ig = { rv, inner: rv.firstChild, y0, y1, H, P };
   buildCalc(host, { x: P.xc + P.wm / 2 + (m ? 3 : 5), y0: y0 + (m ? 10 : 30), y1: y1 - (m ? 10 : 30), avoid: tickYs });
 }
 
 let reveal = 0, docH = document.documentElement.scrollHeight;
-new ResizeObserver(() => (docH = document.documentElement.scrollHeight)).observe(document.body);
+new ResizeObserver(() => { docH = document.documentElement.scrollHeight; wake(); }).observe(document.body);
 function updateIntegral(dt) {
   if (!ig) return;
-  const vh = innerHeight, max = Math.max(1, docH - vh);
-  const prog = clamp(scrollY / max, 0, 1);
-  const target = Math.min(ig.H + 80, scrollY + vh * (0.72 + 0.28 * prog ** 3) + prog ** 6 * 80);
+  const sy = scrollY, max = Math.max(1, docH - vh);
+  const prog = clamp(sy / max, 0, 1);
+  const target = Math.min(ig.H + 80, sy + vh * (0.72 + 0.28 * prog ** 3) + prog ** 6 * 80);
   reveal = REDUCE ? target : reveal + (target - reveal) * (1 - Math.exp(-dt / 1000 * 3.2));
-  const hv = (reveal + 40).toFixed(1);
-  if (hv !== ig.hv) { ig.hv = hv; ig.rect.setAttribute('height', hv); revealCalc(reveal); }
+  const hv = (reveal - ig.H).toFixed(1);
+  if (hv !== ig.hv) {
+    ig.hv = hv;
+    ig.rv.style.transform = `translate3d(0,${hv}px,0)`;
+    ig.inner.style.transform = `translate3d(0,${-hv}px,0)`;
+    revealCalc(reveal);
+  }
+  return Math.abs(target - reveal) > 0.05; // still easing
 }
 
 // formulas of the integral itself, shown first in the panel: the cmex10 glyph's quadratic Béziers
@@ -290,7 +388,7 @@ let plotted = 0, lastRow = 0, focus = null;
 
 function pickFocus(now) {
   let f = null;
-  for (const b of blocks) if (b.state === 'drawing' && b.t0 <= now && (!f || b.t0 > f.t0)) f = b;
+  for (const b of drawing) if (b.t0 <= now && (!f || b.t0 > f.t0)) f = b;
   if (f) focus = f;
   return focus;
 }
@@ -300,7 +398,7 @@ function feed(now) {
     if (f.emit < f.strokes.length && f.t0 + f.strokes[f.emit].t <= now && queue.length && queue[0].keep) queue.length = 0;
     while (f.emit < f.strokes.length && f.t0 + f.strokes[f.emit].t <= now) {
       const s = f.strokes[f.emit++];
-      queue.push({ html: s.html, c: s.c, n: ++plotted, what: describe(f, s), g: f.el.dataset.art ? '' : s.ch || '' });
+      queue.push({ html: tex(s.prim), n: ++plotted, what: describe(f, s), g: f.el.dataset.art ? '' : s.ch || '' });
     }
   }
   // keep up with the pen: a backlog is cut to the latest few rows instead of played through
@@ -314,10 +412,12 @@ function feed(now) {
     nowFx.innerHTML = s.html;
     nowWhat.textContent = s.what;
     list.append(r);
-    while (list.children.length > 34) list.firstElementChild.remove();
+    const cap = mobile() ? 6 : 34;
+    while (list.children.length > cap) list.firstElementChild.remove();
     countEl.textContent = plotted;
     lastRow = now;
   }
+  return queue.length > 0;
 }
 
 // ---------- graph pane: a viewport that follows the pen ----------
@@ -363,7 +463,7 @@ const fmt = (v) => num(v).replace('−', '-');
 
 let graphKey = null;
 function graph(now, dt) {
-  if (!GW) return;
+  if (!GW) return false;
   const f = focus;
   let tx = cam.x, ty = cam.y, tw = cam.w, pen = null;
   if (f) {
@@ -384,7 +484,7 @@ function graph(now, dt) {
   const px = GW / cam.w;
   const still = Math.abs(cam.x - ox) * px < 0.01 && Math.abs(cam.y - oy) * px < 0.01 && Math.abs(cam.w - ow) * px < 0.01;
   const busy = f && f.state === 'drawing';
-  if (still && !busy && graphKey === (f && f.state) + GW) return;
+  if (still && !busy && graphKey === (f && f.state) + GW) return false;
   graphKey = busy ? null : (f && f.state) + GW;
 
   const s = GW / cam.w, vh = GH / s;
@@ -457,23 +557,42 @@ function graph(now, dt) {
     gx.strokeStyle = 'rgba(236,231,221,.75)';
     canvasLabel(`(${fmt(pen[0])}, ${fmt(pen[1])})`, px + 10, py - 9, 1.05);
   }
+  return true;
 }
 
 // ---------- hero wave ----------
 const wc = $('#wave'), wx = wc.getContext('2d');
 let waveOn = true;
-new IntersectionObserver(([e]) => (waveOn = e.isIntersecting)).observe(wc);
+new IntersectionObserver(([e]) => { waveOn = e.isIntersecting; wake(); }).observe(wc);
 // sizes come from a ResizeObserver, so drawing never forces a layout; the Gaussian factor and
-// the dashed envelope depend only on the size and are computed once per size
-let WW = 0, WH = 0, envPath = null;
+// the dashed envelope depend only on the size: the envelope is drawn once per size into a
+// canvas of its own and copied in each frame
+let WW = 0, WH = 0, envCv = null;
 const GAUSS = Float64Array.from({ length: 241 }, (_, i) => { const x = -10 + (20 * i) / 240; return Math.exp(-(x * x) / 16); });
-new ResizeObserver(() => { WW = wc.clientWidth; WH = wc.clientHeight; envPath = null; }).observe(wc);
+new ResizeObserver(() => { WW = wc.clientWidth; WH = wc.clientHeight; envCv = null; wake(); }).observe(wc);
 function wave(now) {
-  if (!waveOn || !WW) return;
+  if (!waveOn || !WW) return false;
   const d = Math.min(2, devicePixelRatio || 1), w = WW, h = WH;
   if (wc.width !== Math.round(w * d)) { wc.width = Math.round(w * d); wc.height = Math.round(h * d); }
+  const X = (x) => ((x + 10) / 20) * w, Y = (y) => h / 2 - y * h * 0.4;
+  if (!envCv) { // envelope ±e^(−x²/16)
+    envCv = document.createElement('canvas');
+    envCv.width = wc.width; envCv.height = wc.height;
+    const ex = envCv.getContext('2d');
+    ex.setTransform(d, 0, 0, d, 0, 0);
+    ex.strokeStyle = 'rgba(236,231,221,.28)';
+    ex.lineWidth = 1;
+    ex.setLineDash([3, 4]);
+    for (const sg of [1, -1]) {
+      ex.beginPath();
+      for (let i = 0; i <= 120; i++) { const x = -10 + (20 * i) / 120; (i ? ex.lineTo : ex.moveTo).call(ex, X(x), Y(sg * Math.exp(-(x * x) / 16))); }
+      ex.stroke();
+    }
+  }
+  wx.setTransform(1, 0, 0, 1, 0, 0);
+  wx.clearRect(0, 0, wc.width, wc.height);
+  wx.drawImage(envCv, 0, 0);
   wx.setTransform(d, 0, 0, d, 0, 0);
-  wx.clearRect(0, 0, w, h);
   const t = REDUCE ? 0 : now / 1000, ph = t * 1.6;
   wx.strokeStyle = '#ece7dd';
   wx.lineWidth = 1.4;
@@ -484,84 +603,90 @@ function wave(now) {
     i ? wx.lineTo(px, py) : wx.moveTo(px, py);
   }
   wx.stroke();
-  // envelope ±e^(−x²/16), and a point riding one crest at the phase velocity
-  const X = (x) => ((x + 10) / 20) * w, Y = (y) => h / 2 - y * h * 0.4;
-  if (!envPath) {
-    envPath = [1, -1].map((sg) => {
-      const p = new Path2D();
-      for (let i = 0; i <= 120; i++) { const x = -10 + (20 * i) / 120; (i ? p.lineTo : p.moveTo).call(p, X(x), Y(sg * Math.exp(-(x * x) / 16))); }
-      return p;
-    });
-  }
-  wx.strokeStyle = 'rgba(236,231,221,.28)';
-  wx.lineWidth = 1;
-  wx.setLineDash([3, 4]);
-  for (const p of envPath) wx.stroke(p);
-  wx.setLineDash([]);
+  // a point riding one crest at the phase velocity
   const P4 = 4 * Math.PI, xc = ((((ph + Math.PI / 2 + P4 / 2) % P4) + P4) % P4) - P4 / 2;
   const env = Math.exp(-(xc * xc) / 16), yc = Math.sin(xc - ph) * env;
   wx.fillStyle = `rgba(236,231,221,${env.toFixed(3)})`;
   wx.beginPath(); wx.arc(X(xc), Y(yc), 3, 0, 7); wx.fill();
+  return !REDUCE;
 }
 
 // ---------- background: Conway's Game of Life ----------
 // One byte per cell on a torus; the board is run for a few hundred generations before it is
 // first shown, so the page opens on a life already in progress. Each generation is written into
-// an image one pixel per cell, scaled up without smoothing, and cut into squares by a cached grid.
+// an opaque image one pixel per cell, in colours already blended into the background (the ink at
+// 3%), scaled up without smoothing; a static grid laid over it (body::before) cuts it into squares.
 // Dead cells fade out over a few generations. Quiet boards get a small random patch now and then.
-const lc = $('#life'), lx = lc.getContext('2d');
-const CELL = 10, GEN_MS = 140, FADE = 0.55;
-let CW = 0, CH = 0, cur, nxt, heat, img, xl, xr, lastGen = 0;
+const lc = $('#life'), lx = lc.getContext('2d', { alpha: false });
+const CELL = 10, GEN_MS = 140, FADE = 0.55, LIFE_A = 0.03;
+let CW = 0, CH = 0, cur, nxt, heat, img, px32, xl, xr;
+const BG = [11, 12, 16];
+// heat (0..255) → pixel, as the ink drawn with alpha heat/255 at 3% opacity over the background
+const SHADE = Uint32Array.from({ length: 256 }, (_, h) => {
+  const [r, g, b] = BG.map((v, i) => Math.round(v + (INK[i] - v) * LIFE_A * (h / 255)));
+  return (255 << 24 | b << 16 | g << 8 | r) >>> 0; // RGBA bytes, little-endian
+});
 
 function soup(x0, y0, w, h, p) {
   for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++)
     cur[((y + CH) % CH) * CW + ((x + CW) % CW)] = Math.random() < p ? 1 : 0;
 }
+// per row, each column's sum over the rows above, at and below it; a cell's neighbours are then
+// three of those sums less itself
+let col;
 function lifeStep() {
   let changed = 0;
   for (let y = 0; y < CH; y++) {
     const up = ((y + CH - 1) % CH) * CW, me = y * CW, dn = ((y + 1) % CH) * CW;
+    for (let x = 0; x < CW; x++) col[x] = cur[up + x] + cur[me + x] + cur[dn + x];
     for (let x = 0; x < CW; x++) {
-      const l = xl[x], r = xr[x];
-      const n = cur[up + l] + cur[up + x] + cur[up + r] + cur[me + l] + cur[me + r] + cur[dn + l] + cur[dn + x] + cur[dn + r];
-      const i = me + x, v = n === 3 || (n === 2 && cur[i]) ? 1 : 0;
+      const i = me + x, c = cur[i], n = col[xl[x]] + col[x] + col[xr[x]] - c;
+      const v = n === 3 || (n === 2 && c) ? 1 : 0;
       nxt[i] = v;
-      changed += v ^ cur[i];
+      changed += v ^ c;
     }
   }
   [cur, nxt] = [nxt, cur];
   return changed;
 }
-// The canvas holds one pixel per cell; CSS scales it up (pixelated) and a static mask cuts the
-// lines between cells, so a generation costs one small putImageData.
+// The board only grows. A phone's toolbar showing or hiding changes the height on every scroll
+// direction change: a larger board is tiled from the old one (a torus tiles seamlessly), which
+// keeps it mid-life without running it again, and a smaller window just shows less of it.
 function sizeLife() {
-  const w = Math.ceil(innerWidth / CELL), h = Math.ceil(innerHeight / CELL);
+  const w = Math.max(CW, Math.ceil(innerWidth / CELL)), h = Math.max(CH, Math.ceil(innerHeight / CELL));
   if (w === CW && h === CH) return;
-  CW = w; CH = h; // new board, pre-run so it starts mid-life
-  cur = new Uint8Array(CW * CH); nxt = new Uint8Array(CW * CH); heat = new Uint8Array(CW * CH);
-  xl = new Int32Array(CW); xr = new Int32Array(CW);
+  const old = cur, ow = CW, oh = CH;
+  CW = w; CH = h;
+  cur = new Uint8Array(CW * CH); nxt = new Uint8Array(CW * CH);
+  const oheat = heat;
+  heat = new Uint8Array(CW * CH);
+  xl = new Int32Array(CW); xr = new Int32Array(CW); col = new Uint8Array(CW);
   for (let x = 0; x < CW; x++) { xl[x] = (x + CW - 1) % CW; xr[x] = (x + 1) % CW; }
-  soup(0, 0, CW, CH, 0.32);
-  for (let g = 0; g < 320; g++) lifeStep();
-  for (let i = 0; i < cur.length; i++) heat[i] = cur[i] * 255;
+  if (old) {
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+      const i = (y % oh) * ow + (x % ow);
+      cur[y * CW + x] = old[i]; heat[y * CW + x] = oheat[i];
+    }
+  } else { // new board, pre-run so it starts mid-life
+    soup(0, 0, CW, CH, 0.32);
+    for (let g = 0; g < 320; g++) lifeStep();
+    for (let i = 0; i < cur.length; i++) heat[i] = cur[i] * 255;
+  }
   lc.width = CW; lc.height = CH;
   lc.style.width = CW * CELL + 'px'; lc.style.height = CH * CELL + 'px';
   img = lx.createImageData(CW, CH);
-  for (let i = 0; i < CW * CH; i++) { img.data[i * 4] = 236; img.data[i * 4 + 1] = 231; img.data[i * 4 + 2] = 221; }
+  px32 = new Uint32Array(img.data.buffer);
   paintLife();
 }
 function paintLife() {
-  const d = img.data;
-  for (let i = 0, n = cur.length; i < n; i++) d[i * 4 + 3] = heat[i];
+  for (let i = 0, n = cur.length; i < n; i++) px32[i] = SHADE[heat[i]];
   lx.putImageData(img, 0, 0);
 }
-function life(now) {
-  if (REDUCE || document.hidden || now - lastGen < GEN_MS) return;
-  lastGen = now;
+function life() {
+  if (document.hidden) return;
   if (lifeStep() < CW * CH * 0.002) soup(Math.floor(Math.random() * CW), Math.floor(Math.random() * CH), 14, 10, 0.4);
-  const d = img.data;
-  for (let i = 0, n = cur.length; i < n; i++) { const v = cur[i] ? 255 : heat[i] * FADE; heat[i] = v; d[i * 4 + 3] = heat[i]; }
-  lx.putImageData(img, 0, 0);
+  for (let i = 0, n = cur.length; i < n; i++) heat[i] = cur[i] ? 255 : heat[i] * FADE;
+  paintLife();
 }
 
 // ---------- boot ----------
@@ -579,27 +704,39 @@ function countFooter() {
   cb.text = tpl.replace('{n}', n);
 }
 
+let builtW = 0;
 function buildAll() {
-  for (const b of blocks) if (b.state === 'drawing') finish(b);
-  blocks.forEach(build);
+  for (const b of [...drawing]) finish(b);
+  builtW = innerWidth;
+  const m = mobile(), ws = blocks.map((b) => b.el.clientWidth);
+  blocks.forEach((b, i) => build(b, ws[i], m));
   buildIntegral();
   sizeGraph();
-  sizeLife();
+  if (cur) sizeLife();
 }
 
-countFooter();
-buildAll();
-queue.push(...integralFormulas().map((f) => ({ ...f, n: ++plotted })));
-
-const byEl = new Map(blocks.map((b) => [b.el, b]));
 // Blocks start drawing as they come into view. One that leaves the view while still drawing is
-// finished at once: nobody sees it, so its animation, formulas and graph work can stop.
+// finished at once: nobody sees it, so its strokes, formulas and graph work can stop. Finished
+// blocks are no longer watched.
+const byEl = new Map(blocks.map((b) => [b.el, b]));
 const io = new IntersectionObserver((entries) => {
   let cut = false;
   entries.filter((e) => !e.isIntersecting).forEach((e) => { const b = byEl.get(e.target); if (b.state === 'drawing') { finish(b); cut = true; } });
-  if (cut) nextFree = blocks.reduce((m, b) => (b.state === 'drawing' ? Math.max(m, b.t0 + b.end) : m), 0); // free the schedule
+  if (cut) nextFree = [...drawing].reduce((m, b) => Math.max(m, b.t0 + b.end), 0); // free the schedule
   entries.filter((e) => e.isIntersecting).map((e) => byEl.get(e.target)).sort((a, b) => a.i - b.i).forEach((b) => start(b));
 }, { rootMargin: '0px 0px -12% 0px' });
+
+countFooter();
+buildAll();
+// work out the strokes of blocks not yet on screen while the page is idle, in page order
+const idle = window.requestIdleCallback || ((f) => setTimeout(() => { const end = performance.now() + 8; f({ timeRemaining: () => end - performance.now() }); }, 50));
+(function prepare(dl) {
+  let b;
+  while ((b = blocks.find((x) => x.make)) && dl?.timeRemaining() > 3) ensure(b);
+  if (blocks.some((x) => x.make)) idle(prepare);
+})();
+queue.push(...integralFormulas().map((f) => ({ ...f, n: ++plotted })));
+
 blocks.forEach((b) => {
   io.observe(b.el);
   if (b.el.dataset.copy) b.el.addEventListener('click', () => {
@@ -616,19 +753,40 @@ blocks.forEach((b) => {
   });
 });
 
+// A change of width re-lays everything out. A change of height alone (a phone's toolbar
+// sliding in or out as you scroll) only grows the background and refits what depends on it.
 let rt;
-addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(buildAll, 160); });
+addEventListener('resize', () => {
+  narrow = innerWidth < 900; vh = innerHeight;
+  clearTimeout(rt);
+  rt = setTimeout(() => {
+    if (innerWidth !== builtW) buildAll();
+    else {
+      sizeGraph();
+      if (cur) sizeLife();
+      if ($('.col').offsetHeight !== ig.H) buildIntegral();
+    }
+    wake();
+  }, 160);
+});
+addEventListener('scroll', () => wake(), { passive: true });
+// the background is faint and can wait: its board is made and pre-run after the first paint
+setTimeout(() => { sizeLife(); if (!REDUCE) setInterval(life, GEN_MS); }, 0);
 
-let last = performance.now();
+// The frame loop runs only while something moves: a block being written, rows waiting for the
+// panel, the integral catching up with the scroll, the wave on screen or the graph's camera.
+let last = performance.now(), raf = 0;
+function wake() { if (!raf) { raf = requestAnimationFrame(frame); } }
 function frame(now) {
+  raf = 0;
   const dt = clamp(now - last, 0, 64);
   last = now;
-  updateIntegral(dt);
+  let more = updateIntegral(dt);
+  for (const b of drawing) write(b, now);
   pickFocus(now);
-  feed(now);
-  if (!mobile()) graph(now, dt);
-  wave(now);
-  life(now);
-  requestAnimationFrame(frame);
+  more = feed(now) || more;
+  if (!mobile()) more = graph(now, dt) || more;
+  more = wave(now) || more;
+  if (more || drawing.size) wake();
 }
-requestAnimationFrame(frame);
+wake();

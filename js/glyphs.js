@@ -252,7 +252,8 @@ export function advance(a, b, ls) {
     for (let k = 0; k < NB; k++) if (pa.hi[k] > -Infinity && pb.lo[k] < Infinity) ks.push(k);
     if (ks.length >= 4) {
       const cap = ls + 2.5, tmin = 0.85 * ls + 0.25;
-      const avg = (dx) => ks.reduce((s, k) => s + Math.min(cap, dx + pb.lo[k] - pa.hi[k]), 0) / ks.length;
+      const gap = ks.map((k) => pb.lo[k] - pa.hi[k]);
+      const avg = (dx) => { let s = 0; for (const g of gap) s += Math.min(cap, dx + g); return s / gap.length; };
       let lo = d0 - 3, hi = d0 + 0.6;
       for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (avg(m) < ls) lo = m; else hi = m; }
       const minGap = Math.min(...ks.map((k) => d0 + pb.lo[k] - pa.hi[k]));
